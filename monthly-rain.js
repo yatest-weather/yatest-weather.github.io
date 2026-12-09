@@ -9,6 +9,7 @@
   const RAIN_STAGE_LIMITS = [30, 80];
   const RAIN_DAY_MIN_MM = 0.1;
   const published = document.documentElement?.dataset?.portalMode === "published";
+  const publicArchive = published && window.YeongamPages?.snapshot?.source === "observations";
   const finite = value => typeof value === "number" && Number.isFinite(value);
   const observedRain = value => finite(value) && value >= 0;
   const displayNumber = value => finite(value) ? value.toFixed(1) : "—";
@@ -90,7 +91,7 @@
   }
 
   function labelForMonth(summary, withCoverage = false) {
-    if (!summary || summary.status === "future") return "미도래";
+    if (!summary || summary.status === "future") return publicArchive ? "공개 전" : "미도래";
     const limit = summary.asOf ? Number(summary.asOf.slice(-2)) : summary.expectedDays;
     if (finite(summary.rainTotal)) {
       const total = `${positiveLabel(summary.rainTotal)} mm`;
@@ -349,7 +350,8 @@
     date.dateTime = `${state.calendarYear}-${String(state.month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
     tableCell.append(date);
     if (future || !row || row.status === "missing") {
-      tableCell.append(dom("span", "mr-day-status", future ? (date.dateTime === today ? "집계 전" : "미도래") : "자료 없음"));
+      const pending = date.dateTime === today ? "집계 전" : publicArchive && date.dateTime < today ? "공개 전" : "미도래";
+      tableCell.append(dom("span", "mr-day-status", future ? pending : "자료 없음"));
       return;
     }
     const kind = weatherKind(row.rainTotal);

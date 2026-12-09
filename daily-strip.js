@@ -80,7 +80,7 @@
     const previousScroll = changedStation ? 0 : content.scrollLeft;
     content.dataset.station = String(stationKey);
     title.textContent = "날짜별 관측 요약";
-    context.textContent = [station, site?.sourceName, "저장된 일별 예시 자료 · 예보 아님"].filter(Boolean).join(" · ");
+    context.textContent = [station, site?.sourceName, "저장된 일별 실측 자료 · 예보 아님"].filter(Boolean).join(" · ");
 
     const days = (Array.isArray(site?.daily) ? site.daily : [])
       .map(day => ({ day, label: dateLabel(day?.date) }))

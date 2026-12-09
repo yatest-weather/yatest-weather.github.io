@@ -3,18 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="영암날씨 공개용 조회 페이지입니다. 예시 자료로 지도의 위치와 날씨 조회 기능을 살펴봅니다.">
+  <meta name="description" content="영암군 무화과 관찰포 6곳의 공개 일별 기상 관측자료를 조회합니다.">
   <title>영암날씨 미기상정보시스템</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./station-picker.css">
   <link rel="stylesheet" href="./monthly-rain.css">
-  <script src="./map-data.js" defer></script>
-  <script src="./ri-data.js" defer></script>
-  <script src="./daily-strip.js" defer></script>
-  <script src="./monthly-rain.js" defer></script>
-  <script src="./published-data.js" defer></script>
-  <script src="./app.js" defer></script>
+  <script src="./map-data.js?v=20261209022248518" defer></script>
+  <script src="./ri-data.js?v=20261209022248518" defer></script>
+  <script src="./daily-strip.js?v=20261209022248518" defer></script>
+  <script src="./observation-archive.js?v=20261209022248518" defer></script>
+  <script src="./published-data.js?v=20261209022248518" defer></script>
+  <script src="./monthly-rain.js?v=20261209022248518" defer></script>
+  <script src="./app.js?v=20261209022248518" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">본문 바로가기</a>
@@ -22,7 +23,7 @@
     <div class="utility">
       <div class="shell utility-inner">
         <span>영암 미기상</span>
-        <span id="portal-mode-label" class="local-tag">공개 조회 · 예시</span>
+        <span id="portal-mode-label" class="local-tag">공개 조회</span>
       </div>
     </div>
     <div class="masthead">
@@ -40,8 +41,8 @@
           <a href="#weekly">주간 분석</a>
         </nav>
         <dl class="masthead-meta" aria-label="관측자료 기준 시각">
-          <div><dt>예시 기준일</dt><dd id="reference-date">—</dd></div>
-          <div hidden><dt>조회 시각</dt><dd id="snapshot-time">—</dd></div>
+          <div><dt>관측 기준일</dt><dd id="reference-date">—</dd></div>
+          <div><dt>자료 게시 시각</dt><dd id="snapshot-time">—</dd></div>
         </dl>
       </div>
     </div>
@@ -50,7 +51,7 @@
   <main id="main">
     <h1 class="visually-hidden">영암날씨 미기상정보시스템</h1>
     <div class="shell dashboard">
-      <p class="request-status" role="note"><strong>접속 확인용 예시 화면</strong> · 이 화면의 기상 수치는 실제 관측값이 아닙니다.</p>
+      <p class="request-status" role="note"><strong>공개 일별 관측자료</strong> · 관찰포에서 수집한 일별 집계입니다. 실시간 자료나 예보가 아닙니다.</p>
       <p id="request-status" class="request-status" role="status">저장된 관측자료를 불러오는 중입니다.</p>
       <div id="update-notice" class="update-notice" role="status" hidden>
         <strong>관찰포 자동 업데이트</strong>
@@ -82,7 +83,7 @@
                 </summary>
                 <div class="station-picker-panel">
                   <h3>읍·면별 관측지</h3>
-                  <p class="section-caption">예시 지점을 고르면 달력과 월별 강수량에 함께 적용합니다.</p>
+                  <p class="section-caption">기본은 관찰포 전체입니다. 여기서 고른 지점은 달력과 월별 강수량에 함께 적용합니다.</p>
                   <div class="station-picker-actions">
                     <button id="station-picker-default" type="button">기본 보기</button>
                     <button id="station-picker-all" type="button">전체 관찰포</button>
@@ -201,10 +202,10 @@
       <section id="observation-calendar" class="section" aria-labelledby="observation-calendar-title">
         <div class="section-heading"><div>
           <h2 id="observation-calendar-title">한 달 관측 달력</h2>
-          <p class="section-caption">날짜별 평균·최고·최저기온과 일 누적강수량을 봅니다. 아래 값은 화면 확인을 위한 예시이며 예보가 아닙니다.</p>
+          <p class="section-caption">날짜별 평균·최고·최저기온과 일 누적강수량을 봅니다. 지난 관측자료이며 예보가 아닙니다.</p>
         </div></div>
         <div id="observation-calendar-content">
-          <p class="section-caption">달력이 열리지 않으면 로컬 웹 서버를 다시 실행한 뒤 새로고침하세요.</p>
+          <p class="section-caption">달력이 열리지 않으면 페이지를 새로고침하세요.</p>
         </div>
       </section>
 
@@ -215,7 +216,7 @@
             <p id="chart-context" class="section-caption">관측지를 선택하면 일별 추이를 확인할 수 있습니다.</p>
           </div>
           <div class="filters chart-filters">
-            <label class="chart-filter">자료
+            <label class="chart-filter" hidden>자료
               <span class="select-wrap"><select id="chart-source">
                 <option value="station">선택 관찰포</option>
                 <option value="reference" disabled>덕진면 대표 관측</option>
@@ -286,7 +287,7 @@
   <footer class="footer">
     <div class="shell footer-inner">
       <strong>영암 미기상</strong>
-      <span>접속 확인용 예시 자료 · 한국 표준시(KST)</span>
+      <span>출처: 영암군 무화과 관찰포 일별 집계 · 한국 표준시(KST) · <a href="https://weather.rda.go.kr/analysis/inquiry.do">덕진면 농업기상 원본 조회</a></span>
     </div>
   </footer>
 </body>

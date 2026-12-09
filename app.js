@@ -1075,7 +1075,7 @@ function renderReference() {
   elements["representative-title"].textContent = station || "덕진면 장선리";
   elements["representative-values"].hidden = !latest;
   elements["representative-details"].hidden = !hasReferenceData();
-  elements["representative-context"].textContent = latest ? `${fullDate(latest)} 기준 · 일별 예시`
+  elements["representative-context"].textContent = latest ? `${fullDate(latest)} 기준 · 일별 실측`
     : site?.hourlyDate ? "시간별 자료만 저장되어 있습니다." : "저장된 덕진면 관측자료가 없습니다.";
   elements["representative-temp"].textContent = valueText(summary?.temperatureMean);
   elements["representative-rain"].textContent = valueText(summary?.rainTotal);
@@ -1135,8 +1135,8 @@ function renderChart() {
     : (reference ? "저장된 덕진면 관측자료가 없습니다."
       : emptyVillageMessage() ?? "관측지를 선택하면 일별 추이를 확인할 수 있습니다.");
   elements["chart-note"].textContent = reference
-    ? (hourly ? "저장된 예시값입니다. 누적량은 해당 시각까지의 당일 누적값이며, 자료가 없는 시간은 끊어 표시합니다."
-      : "저장된 예시값입니다. 일부 일 평균습도는 시간별 관측 24건의 평균이며, 자료가 없는 날짜는 끊어 표시합니다.")
+    ? (hourly ? "저장된 실측값입니다. 누적량은 해당 시각까지의 당일 누적값이며, 자료가 없는 시간은 끊어 표시합니다."
+      : "저장된 실측값입니다. 일부 일 평균습도는 시간별 관측 24건의 평균이며, 자료가 없는 날짜는 끊어 표시합니다.")
     : "자료가 없는 날짜는 그래프에서 끊어 표시합니다. 빈 원은 부분 수신 자료입니다.";
   elements["chart-empty"].hidden = Boolean(values.length);
   svg.toggleAttribute("hidden", !values.length);
