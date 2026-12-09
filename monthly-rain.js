@@ -1,0 +1,609 @@
+(() => {
+  "use strict";
+
+  const RDA_ID = "rda-526821A001";
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"];
+  const MIN_YEAR = 2000;
+  const KST_OFFSET = 9 * 60 * 60 * 1000;
+  const RAIN_STAGE_LIMITS = [30, 80];
+  const RAIN_DAY_MIN_MM = 0.1;
+  const published = document.documentElement?.dataset?.portalMode === "published";
+  const finite = value => typeof value === "number" && Number.isFinite(value);
+  const observedRain = value => finite(value) && value >= 0;
+  const displayNumber = value => finite(value) ? value.toFixed(1) : "—";
+  const positiveLabel = value => value > 0 && value < 0.1 ? "<0.1" : displayNumber(value);
+  const missingEndpoint = new Error("monthly route missing");
+  const restartHint = "이 웹 서버에 월별 조회 기능이 없습니다. 서버를 다시 실행한 뒤 새로고침하세요.";
+
+  function dailyRainLabel(value) {
+    const amount = positiveLabel(value);
+    const boundary = RAIN_STAGE_LIMITS.find(limit => value < limit && Number(amount) === limit);
+    if (!boundary) return amount;
+    const morePrecise = value.toFixed(2);
+    return Number(morePrecise) < boundary ? morePrecise : `<${boundary}`;
+  }
+
+  function kstDate() {
+    return new Date(Date.now() + KST_OFFSET).toISOString().slice(0, 10);
+  }
+
+  function monthLength(year, month) {
+    return new Date(Date.UTC(year, month, 0)).getUTCDate();
+  }
+
+  function monthOffset(year, month) {
+    return (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7;
+  }
+
+  function weatherKind(rainTotal) {
+    if (!observedRain(rainTotal)) return null;
+    if (rainTotal === 0) return "sun";
+    const [moderate, heavy] = RAIN_STAGE_LIMITS;
+    return rainTotal < moderate ? "rain1" : rainTotal < heavy ? "rain2" : "rain3";
+  }
+
+  const labels = {
+    rain1: "강수 1단계", rain2: "강수 2단계", rain3: "강수 3단계",
+    sun: "무강수 (0 mm)",
+  };
+
+  function dom(name, className, value) {
+    const element = document.createElement(name);
+    if (className) element.className = className;
+    if (value !== undefined) element.textContent = value;
+    return element;
+  }
+
+  function svg(name, attrs, value) {
+    const element = document.createElementNS(SVG_NS, name);
+    Object.entries(attrs || {}).forEach(([key, attribute]) => element.setAttribute(key, String(attribute)));
+    if (value !== undefined) element.textContent = value;
+    return element;
+  }
+
+  function weatherIcon(kind, decorative = false) {
+    const mark = svg("svg", {class: `mr-weather-symbol mr-weather-${kind}`, viewBox: "0 0 56 43", focusable: "false"});
+    if (decorative) mark.setAttribute("aria-hidden", "true");
+    else {
+      mark.setAttribute("role", "img");
+      mark.setAttribute("aria-label", labels[kind]);
+    }
+    if (kind === "sun") {
+      mark.append(svg("circle", {cx: 28, cy: 21.5, r: 7.5, class: "mr-sun-center"}));
+      mark.append(svg("path", {d: "M28 6v5m0 21v5M12.5 21.5h5m21 0h5M17 10.5l3.5 3.5m15 15l3.5 3.5m0-22l-3.5 3.5m-15 15L17 32.5", class: "mr-sun-rays"}));
+      return mark;
+    }
+    mark.append(svg("path", {d: "M15.5 28a8 8 0 0 1-1.1-15.9 11.8 11.8 0 0 1 22.2-2.6A9.4 9.4 0 0 1 41 28z", class: "mr-cloud-shape"}));
+    const dropXs = {rain1: [28], rain2: [23, 33], rain3: [18, 28, 38]}[kind] || [];
+    dropXs.forEach((x, i) => {
+      const y = 31 + (dropXs.length === 3 && i === 1 ? 2 : 0);
+      mark.append(svg("path", {d: "M0 0c1 1.7 2.6 3.5 2.6 5.2a2.6 2.6 0 1 1-5.2 0C-2.6 3.5-1 1.7 0 0z", transform: `translate(${x} ${y})`, class: "mr-raindrop"}));
+    });
+    return mark;
+  }
+
+  function control(labelText, element, className = "mr-control") {
+    const label = dom("label", className);
+    label.append(dom("span", "", labelText), element);
+    return label;
+  }
+
+  function labelForMonth(summary, withCoverage = false) {
+    if (!summary || summary.status === "future") return "미도래";
+    const limit = summary.asOf ? Number(summary.asOf.slice(-2)) : summary.expectedDays;
+    if (finite(summary.rainTotal)) {
+      const total = `${positiveLabel(summary.rainTotal)} mm`;
+      return summary.status === "inProgress" ? `${total} (${limit}일까지)` : total;
+    }
+    if (summary.status === "partial") {
+      return withCoverage ? `자료 부족 (${summary.observedDays}/${summary.expectedDays}일)` : "자료 부족";
+    }
+    return "자료 없음";
+  }
+
+  const chartRoot = document.getElementById("monthly-rain-content");
+  const calendarRoot = document.getElementById("observation-calendar-content");
+  if (!chartRoot || !calendarRoot) return;
+
+  const today = kstDate();
+  const [currentYear, currentMonth] = today.split("-").map(Number);
+  const state = {ids: [], names: new Map(), latest: "", year: currentYear, annualYearChanged: false, independentViews: false,
+    calendarIds: [], calendarLatest: "", calendarOverride: null, calendarYear: currentYear,
+    month: currentMonth, calendarDateChanged: false, compare: false, annual: null, calendar: null,
+    annualJob: null, calendarJob: null, annualVisible: !window.IntersectionObserver,
+    calendarVisible: !window.IntersectionObserver};
+
+  function makeYearField(label) {
+    const field = dom("select");
+    field.setAttribute("aria-label", label);
+    for (let year = currentYear; year >= MIN_YEAR; year--) {
+      const option = dom("option", "", `${year}년`);
+      option.value = year;
+      field.append(option);
+    }
+    return field;
+  }
+
+  const yearField = makeYearField("월별 강수량 조회 연도");
+  const compare = dom("input");
+  compare.type = "checkbox";
+  const chartTools = dom("div", "mr-toolbar");
+  const yearSelect = dom("span", "select-wrap");
+  yearSelect.append(yearField);
+  chartTools.append(control("조회 연도", yearSelect), control("전년과 비교", compare, "mr-compare"));
+  const chartNames = dom("p", "mr-sources");
+  const chartBody = dom("div", "mr-chart-body");
+  chartRoot.replaceChildren(chartTools, chartNames, chartBody);
+
+  const monthStrip = dom("div", "mr-month-strip");
+  monthStrip.setAttribute("role", "group");
+  monthStrip.setAttribute("aria-label", "달력 월 선택");
+  const monthButtons = Array.from({length: 12}, (_item, index) => {
+    const month = index + 1;
+    const button = dom("button", "mr-month-chip", `${month}월`);
+    button.type = "button";
+    button.addEventListener("click", () => showMonth(state.calendarYear, month));
+    monthStrip.append(button);
+    return button;
+  });
+
+  const calendarYear = makeYearField("관측 달력 연도");
+  const calendarYearSelect = dom("span", "select-wrap mr-calendar-year");
+  calendarYearSelect.append(calendarYear);
+  const monthText = dom("h3", "mr-month-title");
+  monthText.setAttribute("aria-live", "polite");
+  const previous = dom("button", "mr-month-step", "이전 달");
+  const advance = dom("button", "mr-month-step", "다음 달");
+  previous.type = advance.type = "button";
+  const monthNav = dom("div", "mr-month-nav");
+  const monthStep = dom("div", "mr-month-controls");
+  monthStep.append(previous, monthText, advance);
+  monthNav.append(calendarYearSelect, monthStep);
+  const calendarNames = dom("p", "mr-sources");
+  const calendarBody = dom("div", "mr-calendar-body");
+  calendarRoot.replaceChildren(monthStrip, monthNav, calendarNames, calendarBody);
+
+  function stationName(id) {
+    return state.names.get(id) || (id === RDA_ID ? "덕진면 장선리" : `관측소 ${id}`);
+  }
+
+  function headingText(ids) {
+    if (!ids.length) return "지도에서 관측지를 선택하세요.";
+    if (ids.join() === "11,12,13,14,15,16") return "전체 관찰포 6곳 평균";
+    const names = ids.map(stationName).join(", ");
+    return ids.length === 1 ? names : `선택 ${ids.length}개 지점 평균 · ${names}`;
+  }
+
+  const calendarStationIds = () => state.calendarOverride ?? state.calendarIds;
+
+  function syncHeadings() {
+    yearField.value = state.year;
+    calendarYear.value = state.calendarYear;
+    monthText.textContent = `${state.calendarYear}년 ${state.month}월`;
+    monthButtons.forEach((button, index) => {
+      const month = index + 1;
+      button.disabled = state.calendarYear === currentYear && month > currentMonth;
+      button.setAttribute("aria-pressed", String(month === state.month));
+    });
+    const activeMonth = monthButtons[state.month - 1];
+    if (monthStrip.clientWidth && activeMonth.offsetLeft < monthStrip.scrollLeft) {
+      monthStrip.scrollLeft = activeMonth.offsetLeft;
+    } else if (monthStrip.clientWidth && activeMonth.offsetLeft + activeMonth.offsetWidth > monthStrip.scrollLeft + monthStrip.clientWidth) {
+      monthStrip.scrollLeft = activeMonth.offsetLeft + activeMonth.offsetWidth - monthStrip.clientWidth;
+    }
+    [[chartNames, state.ids], [calendarNames, calendarStationIds()]].forEach(([host, ids]) => {
+      const link = dom("a", "", "관측지 변경");
+      link.href = "#station-picker";
+      link.addEventListener("click", () => {
+        const selector = document.getElementById("station-picker");
+        if (selector?.tagName === "DETAILS") selector.open = true;
+      });
+      host.replaceChildren(dom("span", "", headingText(ids)), link);
+    });
+    previous.disabled = state.calendarYear === MIN_YEAR && state.month === 1;
+    advance.disabled = state.calendarYear === currentYear && state.month === currentMonth;
+    compare.disabled = state.year === MIN_YEAR;
+  }
+
+  function message(body, value, retry) {
+    const status = dom("p", "mr-message", value);
+    status.setAttribute("role", "status");
+    body.replaceChildren(status);
+    if (retry) {
+      const button = dom("button", "mr-month-step mr-retry", "다시 불러오기");
+      button.type = "button";
+      button.addEventListener("click", retry);
+      body.append(button);
+    }
+  }
+
+  function view(node, label) {
+    const host = dom("div", "mr-scroll");
+    host.tabIndex = 0;
+    host.setAttribute("role", "region");
+    host.setAttribute("aria-label", label);
+    host.append(node);
+    return host;
+  }
+
+  const annualByMonth = result => new Map((result?.months || []).map(summary => [summary.month, summary]));
+
+  function monthlyChart(current, before) {
+    const measurements = [...current.values(), ...before.values()].map(row => row.rainTotal).filter(finite);
+    const max = Math.max(5, ...measurements);
+    const power = 10 ** Math.floor(Math.log10(max / 4));
+    const step = power * ([1, 2, 2.5, 5, 10].find(tick => tick * power * 4 >= max) || 10);
+    const ceiling = 4 * step;
+    const label = state.compare ? `${state.year}년과 전년의 월별 강수량 비교, 단위 mm` : `${state.year}년 월별 강수량, 단위 mm`;
+    const plot = svg("svg", {class: "mr-plot", viewBox: "0 0 864 245", role: "img", "aria-label": label});
+    const left = 63, right = 847, top = 20, baseline = 201, gap = (right - left) / 12;
+    for (let tick = 0; tick <= 4; tick++) {
+      const ordinate = baseline - tick * (baseline - top) / 4;
+      plot.append(svg("line", {x1: left, y1: ordinate, x2: right, y2: ordinate, class: "mr-gridline"}));
+      plot.append(svg("text", {x: left - 9, y: ordinate + 4, "text-anchor": "end", class: "mr-axis"}, Math.round(tick * step * 10) / 10));
+    }
+    plot.append(svg("text", {x: 21, y: 13, class: "mr-axis"}, "mm"));
+    for (let month = 1; month <= 12; month++) {
+      const center = left + (month - 0.5) * gap;
+      const group = svg("g", {class: "mr-plot-month"});
+      group.append(svg("title", {}, `${month}월 ${labelForMonth(current.get(month), true)}${state.compare ? ` · 전년 ${labelForMonth(before.get(month), true)}` : ""}`));
+      const rect = svg("rect", {x: center - gap / 2, y: top, width: gap, height: baseline + 30 - top, class: "mr-plot-hit"});
+      group.append(rect);
+      const series = state.compare ? [[current.get(month), "current", -12], [before.get(month), "prior", 12]] : [[current.get(month), "current", 0]];
+      series.forEach(([row, name, shift]) => {
+        const x = center + shift;
+        if (finite(row?.rainTotal)) {
+          const barHeight = Math.max(2, (baseline - top) * row.rainTotal / ceiling);
+          group.append(svg("rect", {x: x - 10, y: baseline - barHeight, width: 20, height: barHeight, rx: 2,
+            class: `mr-bar-${name}${row.status === "inProgress" ? " mr-bar-in-progress" : ""}`}));
+        } else if (row?.status !== "future") {
+          group.append(svg("text", {x, y: baseline - 4, "text-anchor": "middle", class: "mr-missing-mark"}, "×"));
+        }
+      });
+      group.append(svg("text", {x: center, y: baseline + 24, "text-anchor": "middle", class: "mr-axis"}, `${month}월`));
+      group.addEventListener("click", () => showAnnualMonth(month));
+      plot.append(group);
+    }
+    return view(plot, "월별 강수량 막대그래프");
+  }
+
+  function monthlyTable(current, before) {
+    const table = dom("table", "mr-month-table");
+    const caption = dom("caption", "visually-hidden", "월별 강수량 상세값과 자료 상태");
+    const head = dom("thead");
+    const header = dom("tr");
+    ["월", `${state.year}년`, ...(state.compare ? [`${state.year - 1}년`] : [])].forEach(value => {
+      const cell = dom("th", "", value);
+      cell.scope = "col";
+      header.append(cell);
+    });
+    head.append(header);
+    const content = dom("tbody");
+    for (let month = 1; month <= 12; month++) {
+      const row = dom("tr");
+      const monthCell = dom("th");
+      monthCell.scope = "row";
+      const jump = dom("button", "mr-month-link", `${month}월`);
+      jump.type = "button";
+      jump.disabled = state.year === currentYear && month > currentMonth;
+      jump.setAttribute("aria-label", `${state.year}년 ${month}월 관측 달력 보기`);
+      jump.addEventListener("click", () => showAnnualMonth(month));
+      monthCell.append(jump);
+      row.append(monthCell);
+      [current.get(month), ...(state.compare ? [before.get(month)] : [])].forEach(value => {
+        const cell = dom("td", "", labelForMonth(value, true));
+        cell.dataset.status = value?.status || "missing";
+        row.append(cell);
+      });
+      content.append(row);
+    }
+    table.append(caption, head, content);
+    return view(table, "월별 강수량 수치 목록");
+  }
+
+  function renderAnnual() {
+    if (!state.annual) return;
+    const {current: result, previous: prior} = state.annual;
+    const current = annualByMonth(result);
+    const before = annualByMonth(prior);
+    const legend = dom("div", "mr-plot-legend");
+    legend.append(dom("span", "mr-key-current", `${state.year}년`));
+    if (state.compare) legend.append(dom("span", "mr-key-prior", `${state.year - 1}년`));
+    legend.append(dom("span", "mr-key-status", "× 자료 부족·없음"));
+    const details = dom("details", "mr-table-details");
+    details.append(dom("summary", "", "월별 수치와 자료 상태 보기"), monthlyTable(current, before));
+    const note = dom("p", "mr-note", "점선 막대는 진행 중인 달의 어제까지 누적값입니다. 전년 같은 달의 전체 합계와 기간이 다를 수 있습니다. 선택한 지점과 날짜가 모두 유효할 때만 합계를 표시합니다.");
+    chartBody.replaceChildren(legend, monthlyChart(current, before), note, details);
+    if (state.ids.length > 1 && Array.isArray(result.series) && result.series.length) {
+      const stations = dom("details", "mr-table-details");
+      stations.append(dom("summary", "", `${state.year}년 관측지별 수치 보기`));
+      const table = dom("table", "mr-station-table");
+      const head = dom("thead");
+      const headers = dom("tr");
+      ["월", ...result.series.map(series => stationName(series.stationId))].forEach(label => {
+        const column = dom("th", "", label);
+        column.scope = "col";
+        headers.append(column);
+      });
+      head.append(headers);
+      const rows = dom("tbody");
+      const sources = result.series.map(annualByMonth);
+      for (let month = 1; month <= 12; month++) {
+        const row = dom("tr");
+        const heading = dom("th", "", `${month}월`);
+        heading.scope = "row";
+        row.append(heading, ...sources.map(summaries => dom("td", "", labelForMonth(summaries.get(month), true))));
+        rows.append(row);
+      }
+      table.append(head, rows);
+      stations.append(view(table, "월별 관측지별 수치 목록"));
+      chartBody.append(stations);
+    }
+  }
+
+  function calendarDay(tableCell, day, row) {
+    const future = row?.status === "future";
+    tableCell.dataset.state = row?.status || "missing";
+    const date = dom("time", "mr-date", String(day));
+    date.dateTime = `${state.calendarYear}-${String(state.month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    tableCell.append(date);
+    if (future || !row || row.status === "missing") {
+      tableCell.append(dom("span", "mr-day-status", future ? (date.dateTime === today ? "집계 전" : "미도래") : "자료 없음"));
+      return;
+    }
+    const kind = weatherKind(row.rainTotal);
+    const snapshot = dom("div", "mr-day-snapshot");
+    if (kind) snapshot.append(weatherIcon(kind));
+    const temperature = dom("div", "mr-day-temp");
+    [["mr-temp-mean", "평균", row.temperatureMean], ["mr-temp-max", "최고", row.temperatureMax],
+      ["mr-temp-min", "최저", row.temperatureMin]].forEach(([type, label, value]) => {
+      const line = dom("span", `mr-temp-line ${type}`);
+      line.append(dom("span", "mr-temp-label", label), dom("span", "mr-temp-value", finite(value) ? `${displayNumber(value)}°` : "—"));
+      temperature.append(line);
+    });
+    snapshot.append(temperature);
+    tableCell.append(snapshot);
+    tableCell.append(dom("span", "mr-day-rain", `강수 ${observedRain(row.rainTotal) ? `${dailyRainLabel(row.rainTotal)} mm` : "—"}`));
+    if (row.status === "partial") tableCell.append(dom("span", "mr-day-status", "일부 자료 누락"));
+  }
+
+  function renderCalendar() {
+    if (!state.calendar) return;
+    const days = new Map(state.calendar.days.map(row => [Number(row.date.slice(-2)), row]));
+    const count = monthLength(state.calendarYear, state.month);
+    const offset = monthOffset(state.calendarYear, state.month);
+    const table = dom("table", "mr-calendar");
+    const head = dom("thead");
+    const weekdays = dom("tr");
+    WEEKDAYS.forEach(name => {
+      const weekday = dom("th", "", name);
+      weekday.scope = "col";
+      weekdays.append(weekday);
+    });
+    head.append(weekdays);
+    const body = dom("tbody");
+    for (let week = 0; week < Math.ceil((count + offset) / 7); week++) {
+      const row = dom("tr");
+      for (let weekday = 0; weekday < 7; weekday++) {
+        const index = week * 7 + weekday - offset + 1;
+        const cell = dom("td", "mr-day");
+        if (index > 0 && index <= count) calendarDay(cell, index, days.get(index));
+        else {
+          cell.classList.add("mr-outside");
+          const date = new Date(Date.UTC(state.calendarYear, state.month - 1, index));
+          const faded = dom("time", "mr-date", String(date.getUTCDate()));
+          faded.dateTime = date.toISOString().slice(0, 10);
+          faded.setAttribute("aria-hidden", "true");
+          cell.append(faded);
+        }
+        row.append(cell);
+      }
+      body.append(row);
+    }
+    table.append(dom("caption", "visually-hidden", `${state.calendarYear}년 ${state.month}월 지점별 관측 달력`), head, body);
+    const legend = dom("ul", "mr-weather-legend");
+    const [moderate, heavy] = RAIN_STAGE_LIMITS;
+    const legendRows = [["sun", "0 mm (무강수)"], ["rain1", `0 초과~${moderate} mm 미만`],
+      ["rain2", `${moderate}~${heavy} mm 미만`], ["rain3", `${heavy} mm 이상`]];
+    legendRows.forEach(([type, value]) => {
+      const item = dom("li");
+      item.append(weatherIcon(type, true), dom("span", "", value));
+      legend.append(item);
+    });
+    const note = dom("p", "mr-note", "해 아이콘은 강수량이 0 mm인 날의 표시이며, 실제 하늘 상태를 뜻하지 않습니다. 자료가 없으면 아이콘을 표시하지 않습니다.");
+    const elapsed = [...days.values()].filter(row => row.status !== "future");
+    const knownRain = elapsed.filter(row => row.status !== "missing" && observedRain(row.rainTotal));
+    const confirmed = elapsed.filter(row => row.status === "complete").length;
+    const period = elapsed.length ? `관측 완료 ${confirmed}/${elapsed.length}일` : "아직 집계할 날짜가 없습니다.";
+    const rainDays = knownRain.length ? ` · 강수일수 ${knownRain.filter(row => row.rainTotal >= RAIN_DAY_MIN_MM).length}일 (강수량 확인 ${knownRain.length}일)` : "";
+    const rainSum = knownRain.reduce((sum, row) => sum + row.rainTotal, 0);
+    const rainGap = knownRain.length && knownRain.length < elapsed.length ? " (확인 자료만)" : "";
+    const monthlyRain = knownRain.length ? `${displayNumber(rainSum)} mm${rainGap}` : "—";
+    const coverage = dom("p", "mr-calendar-coverage", `${period}${rainDays} · ${state.month}월 누적 강수량 ${monthlyRain}`);
+    calendarBody.replaceChildren(coverage, view(table, "요일별 관측 달력"), legend, note);
+    if (calendarStationIds().length > 1) calendarBody.append(dom("p", "mr-note", "평균·최고·최저기온과 강수량은 각각 지점별 일 대표값의 평균입니다. 지점 하나라도 해당 값이 빠지면 평균을 표시하지 않습니다."));
+  }
+
+  async function requestYear(ids, year, month, signal) {
+    if (published) {
+      return window.YeongamPages.monthly(ids, year, month);
+    }
+    const search = new URLSearchParams({stations: ids.join(","), year: String(year)});
+    if (month) search.set("month", String(month));
+    const response = await fetch(`/api/monthly?${search}`, {signal, cache: "no-store"});
+    if (response.status === 404) throw missingEndpoint;
+    if (!response.ok) throw new Error("monthly observations unavailable");
+    const value = await response.json();
+    if (!Array.isArray(value.months) || (month && !Array.isArray(value.days))) throw new Error("invalid monthly observations");
+    return value;
+  }
+
+  async function loadAnnual() {
+    state.annualJob?.abort();
+    state.annual = null;
+    if (!state.ids.length) return message(chartBody, "조회할 관측지를 선택하세요.");
+    if (!state.annualVisible) return;
+    const job = new AbortController();
+    state.annualJob = job;
+    message(chartBody, "월별 강수량을 불러오는 중입니다.");
+    try {
+      const [current, prior] = await Promise.all([requestYear(state.ids, state.year, null, job.signal),
+        state.compare ? requestYear(state.ids, state.year - 1, null, job.signal) : null]);
+      if (job.signal.aborted) return;
+      state.annual = {current, previous: prior};
+      renderAnnual();
+    } catch (error) {
+      if (!job.signal.aborted) message(chartBody, error === missingEndpoint ? restartHint : "월별 강수량을 읽지 못했습니다.", loadAnnual);
+    }
+  }
+
+  async function loadCalendar() {
+    state.calendarJob?.abort();
+    state.calendar = null;
+    const ids = calendarStationIds();
+    if (!ids.length) return message(calendarBody, "조회할 관측지를 선택하세요.");
+    if (!state.calendarVisible) return;
+    const job = new AbortController();
+    state.calendarJob = job;
+    message(calendarBody, "관측 달력을 불러오는 중입니다.");
+    try {
+      const result = await requestYear(ids, state.calendarYear, state.month, job.signal);
+      if (job.signal.aborted) return;
+      state.calendar = result;
+      renderCalendar();
+    } catch (error) {
+      if (!job.signal.aborted) message(calendarBody, error === missingEndpoint ? restartHint : "관측 달력을 읽지 못했습니다.", loadCalendar);
+    }
+  }
+
+  function validMonth(year, month) {
+    return Number.isInteger(year) && MIN_YEAR <= year && year <= currentYear
+      && Number.isInteger(month) && 1 <= month && month <= 12 && (year !== currentYear || month <= currentMonth);
+  }
+
+  function showMonth(year, month, scope = null) {
+    if (!validMonth(year, month)) return;
+    const changed = year !== state.calendarYear || month !== state.month
+      || (scope !== null && scope.join() !== calendarStationIds().join());
+    const annualYearChanged = !state.independentViews && year !== state.year;
+    if (scope !== null) state.calendarOverride = scope;
+    state.calendarDateChanged = true;
+    state.calendarYear = year;
+    state.month = month;
+    if (!state.independentViews) {
+      state.annualYearChanged = true;
+      state.year = year;
+      if (year === MIN_YEAR) state.compare = compare.checked = false;
+    }
+    syncHeadings();
+    if (annualYearChanged) loadAnnual();
+    if (changed) loadCalendar();
+    if (scope !== null) {
+      calendarRoot.closest("section")?.scrollIntoView();
+      monthText.tabIndex = -1;
+      monthText.focus({preventScroll: true});
+    }
+  }
+
+  function showAnnualMonth(month) {
+    showMonth(state.year, month, state.ids);
+  }
+
+  function stepMonth(step) {
+    const date = new Date(Date.UTC(state.calendarYear, state.month - 1 + step, 1));
+    showMonth(date.getUTCFullYear(), date.getUTCMonth() + 1);
+  }
+
+  previous.addEventListener("click", () => stepMonth(-1));
+  advance.addEventListener("click", () => stepMonth(1));
+  yearField.addEventListener("change", () => {
+    const year = Number(yearField.value);
+    if (!state.independentViews) {
+      showMonth(year, year === currentYear ? Math.min(currentMonth, state.month) : state.month);
+      return;
+    }
+    if (!validMonth(year, 1) || year === state.year) return;
+    state.annualYearChanged = true;
+    state.year = year;
+    if (year === MIN_YEAR) state.compare = compare.checked = false;
+    syncHeadings();
+    loadAnnual();
+  });
+  calendarYear.addEventListener("change", () => {
+    const year = Number(calendarYear.value);
+    showMonth(year, year === currentYear ? Math.min(currentMonth, state.month) : state.month);
+  });
+  compare.addEventListener("change", () => { state.compare = compare.checked; loadAnnual(); });
+
+  if (window.IntersectionObserver) {
+    const observer = new window.IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        observer.unobserve(entry.target);
+        if (entry.target === chartRoot) {
+          state.annualVisible = true;
+          loadAnnual();
+        } else {
+          state.calendarVisible = true;
+          loadCalendar();
+        }
+      });
+    }, {rootMargin: "100px"});
+    observer.observe(chartRoot);
+    observer.observe(calendarRoot);
+  }
+
+  syncHeadings();
+  message(chartBody, "조회할 관측지를 선택하세요.");
+  message(calendarBody, "조회할 관측지를 선택하세요.");
+
+  function normalizeStations(ids) {
+    return [...new Set(ids.map(String).filter(id => published ? state.names.has(id) : id === RDA_ID || /^1[1-6]$/.test(id)))].sort();
+  }
+
+  function normalizeLatest(date) {
+    return typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "";
+  }
+
+  window.YeongamMonthlyRain = Object.freeze({
+    setCatalog(stations, reference) {
+      const entries = [...(Array.isArray(stations) ? stations : []), ...(reference ? [reference] : [])];
+      state.names = new Map(entries.map(station => [String(station.id), [station.area, station.name].filter(Boolean).join(" ")]));
+      syncHeadings();
+    },
+    setStations(ids, defaultId, latestIsoDate, {calendarIds, calendarLatestIsoDate = latestIsoDate} = {}) {
+      const annualIds = normalizeStations(Array.isArray(ids) && ids.length ? ids : [defaultId]);
+      state.independentViews = Array.isArray(calendarIds);
+      const dailyIds = state.independentViews ? normalizeStations(calendarIds) : annualIds;
+      const latest = normalizeLatest(latestIsoDate);
+      const dailyLatest = normalizeLatest(calendarLatestIsoDate);
+      const annualScopeChanged = state.ids.join() !== annualIds.join();
+      const calendarScopeChanged = state.calendarIds.join() !== dailyIds.join();
+      const discardOverride = state.calendarOverride !== null && (annualScopeChanged || calendarScopeChanged);
+      const reloadAnnual = annualScopeChanged || state.latest !== latest;
+      const reloadCalendar = calendarScopeChanged || state.calendarLatest !== dailyLatest;
+      if (!reloadAnnual && !reloadCalendar) return;
+      state.ids = annualIds;
+      state.latest = latest;
+      state.calendarIds = dailyIds;
+      state.calendarLatest = dailyLatest;
+      if (discardOverride) state.calendarOverride = null;
+      if (!state.annualYearChanged && latest) {
+        const [year, month] = latest.split("-").map(Number);
+        if (validMonth(year, month)) state.year = year;
+      }
+      if (!state.calendarDateChanged && dailyLatest) {
+        const [year, month] = dailyLatest.split("-").map(Number);
+        if (validMonth(year, month)) {
+          state.calendarYear = year;
+          state.month = month;
+        }
+      }
+      if (state.year === MIN_YEAR) state.compare = compare.checked = false;
+      syncHeadings();
+      if (reloadAnnual) loadAnnual();
+      if (reloadCalendar || discardOverride) loadCalendar();
+    },
+  });
+})();

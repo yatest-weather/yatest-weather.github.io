@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>영암날씨 — 햇살과 무화과 잎</title>
+  <rect width="64" height="64" rx="13" fill="#103b36"/>
+  <circle cx="47" cy="19" r="6.5" fill="#ffd178"/>
+  <path d="M16 39c-4-3-5-8-4-13 5 0 8 2 10 4-1-7 3-13 8-17 4 5 6 10 5 15 4-3 9-3 13-2-1 12-8 19-18 19-6 0-10-3-14-6Z" fill="#96d7b3"/>
+  <path d="M24 45c3-6 5-12 5-19m0 11 8-5" fill="none" stroke="#14433b" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M11 51c7-2 13-2 21 0s15 2 21 0M17 56c6-1 10-1 16 0s10 1 15 0" fill="none" stroke="#e8fff0" stroke-width="2.2" stroke-linecap="round"/>
+</svg>
