@@ -60,6 +60,7 @@
 .mr-month-step:disabled, .mr-month-link:disabled { cursor: default; color: #62717a; opacity: .66; }
 .mr-sources { min-height: 1.4rem; margin: .44rem 0 .7rem; color: var(--muted); font-size: .9rem; }
 .mr-sources a { margin-left: .65rem; font-weight: 700; }
+.mr-sources button { margin-left: .65rem; }
 .mr-calendar-coverage { margin: -.32rem 0 .43rem; color: var(--muted); font-size: .875rem; }
 .mr-calendar-body .mr-message, .mr-chart-body .mr-message { margin: .55rem 0; padding: .7rem; color: var(--muted); background: #eef3f6; border-radius: .38rem; }
 .mr-scroll { min-width: 0; overflow: auto; overscroll-behavior-inline: contain; }

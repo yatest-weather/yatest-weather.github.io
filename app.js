@@ -146,6 +146,18 @@ function selectedStation() {
   return state.visible.find(site => site.id === state.selectedId);
 }
 
+function publicDeokjinDay() {
+  const source = window.YeongamRdaOriginal;
+  if (!published || source?.source !== "rda-daily-original" || !Array.isArray(source.rows)) return null;
+  const row = source.rows.at(-1);
+  return Array.isArray(row?.cells) && row.cells.length === 9 ? row : null;
+}
+
+function showingPublicDeokjin() {
+  return state.chartSource === null && document.getElementById("selected-deokjin-default")
+    ? publicDeokjinDay() : null;
+}
+
 function hasReferenceData() {
   return Boolean(state.reference?.referenceDate || state.reference?.hourlyDate);
 }
@@ -176,10 +188,11 @@ function syncAnalysisStations() {
     ...(ids.includes(referenceId) ? [state.reference?.referenceDate] : []),
   ].filter(Boolean).sort();
   const latest = dates[0] ?? null;
-  const defaultView = state.analysisStationIds === null && !published;
+  const original = publicDeokjinDay();
+  const defaultView = state.analysisStationIds === null && (!published || original);
   window.YeongamMonthlyRain?.setStations?.(ids, null, latest, {
     calendarIds: defaultView ? [referenceId] : ids,
-    calendarLatestIsoDate: defaultView ? state.reference?.referenceDate ?? null : latest,
+    calendarLatestIsoDate: defaultView ? original?.date ?? state.reference?.referenceDate ?? null : latest,
   });
 }
 
@@ -606,9 +619,10 @@ function select(id) {
 
 function updateMapSelection() {
   const includedIds = analysisStationSelection();
+  const deokjin = showingPublicDeokjin();
   for (const node of elements["observation-map"].querySelectorAll("[data-station]")) {
     const id = node.dataset.station ?? node.getAttribute("data-station");
-    const active = id === state.selectedId;
+    const active = !deokjin && id === state.selectedId;
     const included = includedIds.has(id);
     node.classList.toggle("selected", active);
     node.classList.toggle("analysis-selected", included && state.analysisStationIds !== null);
@@ -625,8 +639,9 @@ function updateMapSelection() {
 
 function updateSelection() {
   updateMapSelection();
+  const deokjin = showingPublicDeokjin();
   for (const row of elements["station-table-body"].querySelectorAll("[data-station]")) {
-    const active = row.dataset.station === state.selectedId;
+    const active = !deokjin && row.dataset.station === state.selectedId;
     row.classList.toggle("selected", active);
     row.querySelector("button").setAttribute("aria-pressed", String(active));
   }
@@ -1057,16 +1072,48 @@ function renderSelected() {
   const site = selectedStation();
   const emptyMessage = emptyVillageMessage();
   if (!elements["selected-title"]) return;
+  const deokjin = showingPublicDeokjin();
+  const returning = document.getElementById("selected-deokjin-default");
+  const detailsLink = document.getElementById("selected-weather-link");
+  const tempChange = document.getElementById("selected-temperature-change");
+  const origin = document.getElementById("selected-weather-mode");
+  const address = document.getElementById("selected-public-address");
+  const quality = document.getElementById("selected-quality-badge");
+  const humidity = elements["selected-humidity"];
+  const humidityUnit = humidity?.parentElement?.querySelector("small");
+  const humidityLabel = humidity?.closest?.("div")?.querySelector("dt");
+  if (returning) returning.hidden = Boolean(deokjin) || !publicDeokjinDay();
+  if (detailsLink) {
+    detailsLink.setAttribute("href", deokjin ? "#deokjin-original" : "#weekly");
+    detailsLink.textContent = deokjin ? "덕진면 원본표 보기" : "날씨 자세히";
+  }
+  if (tempChange) tempChange.hidden = Boolean(deokjin);
+  if (origin) origin.textContent = deokjin ? "날씨 · 농진청 일별 원본" : "날씨 · 실측";
+  if (humidityUnit) humidityUnit.hidden = Boolean(deokjin && !deokjin.cells[3]);
+  if (humidityLabel) humidityLabel.textContent = deokjin ? "습도" : "평균습도";
+  if (deokjin) {
+    const [temperature, , , relativeHumidity, , , rainfall, sunlight] = deokjin.cells;
+    elements["selected-title"].textContent = "덕진면";
+    elements["selected-context"].textContent = `${fullDate(deokjin.date)} 기준 · 농촌진흥청 일별 관측`;
+    elements["selected-status"].hidden = true;
+    elements["selected-temp"].textContent = temperature ?? "";
+    elements["selected-rain"].textContent = rainfall ?? "";
+    elements["selected-solar"].textContent = sunlight ?? "";
+    humidity.textContent = relativeHumidity ?? "";
+    elements["selected-coverage"].textContent = "";
+    if (address) address.hidden = true;
+    if (quality) quality.hidden = true;
+    window.renderFigGuide?.({name: "덕진면"}, deokjin.date);
+    return;
+  }
   elements["selected-title"].textContent = site?.name ?? "선택 관측소 없음";
   elements["selected-status"].hidden = !site;
   statusChip(elements["selected-status"], site);
   elements["selected-context"].textContent = site ? `${site.area} · ${site.networkName} · 관측소 ${site.id}` : emptyMessage ?? "";
-  const address = document.getElementById("selected-public-address");
   if (address) {
     address.hidden = !site?.publicAddress;
     address.textContent = site?.publicAddress ?? "";
   }
-  const quality = document.getElementById("selected-quality-badge");
   if (quality) quality.hidden = !publicDataQuality(site);
   window.renderFigGuide?.(site, state.archiveDate);
   elements["selected-temp"].textContent = valueText(site?.summary?.temperatureMean);
@@ -1382,6 +1429,12 @@ elements["chart-source"].addEventListener("change", event => {
   state.chartSource = event.target.value;
   renderObservationView();
   updateMapSelection();
+});
+document.getElementById("selected-deokjin-default")?.addEventListener("click", () => {
+  if (!publicDeokjinDay()) return;
+  state.chartSource = null;
+  updateSelection();
+  document.getElementById("selected-weather-link")?.focus();
 });
 elements["chart-resolution"].addEventListener("change", renderChart);
 elements["representative-details"].addEventListener("click", selectReference);

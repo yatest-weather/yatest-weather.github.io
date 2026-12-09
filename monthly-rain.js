@@ -10,6 +10,10 @@
   const RAIN_DAY_MIN_MM = 0.1;
   const published = document.documentElement?.dataset?.portalMode === "published";
   const publicArchive = published && window.YeongamPages?.snapshot?.source === "observations";
+  const original = published && window.YeongamRdaOriginal?.source === "rda-daily-original"
+    ? window.YeongamRdaOriginal : null;
+  const originalRows = new Map((original?.rows ?? []).map(row => [row.date, row.cells]));
+  const originalLatest = original?.rows.at(-1)?.date ?? "";
   const finite = value => typeof value === "number" && Number.isFinite(value);
   const observedRain = value => finite(value) && value >= 0;
   const displayNumber = value => finite(value) ? value.toFixed(1) : "—";
@@ -171,6 +175,7 @@
 
   function headingText(ids) {
     if (!ids.length) return "지도에서 관측지를 선택하세요.";
+    if (originalLatest && ids[0] === RDA_ID) return "덕진면 원본 · 농촌진흥청";
     if (ids.join() === "11,12,13,14,15,16") return "전체 관찰포 6곳 평균";
     const names = ids.map(stationName).join(", ");
     return ids.length === 1 ? names : `선택 ${ids.length}개 지점 평균 · ${names}`;
@@ -201,6 +206,12 @@
         if (selector?.tagName === "DETAILS") selector.open = true;
       });
       host.replaceChildren(dom("span", "", headingText(ids)), link);
+      if (host === calendarNames && originalLatest && ids[0] !== RDA_ID) {
+        const useOriginal = dom("button", "mr-month-step", "덕진면 원본 보기");
+        useOriginal.type = "button";
+        useOriginal.addEventListener("click", () => showMonth(state.calendarYear, state.month, [RDA_ID]));
+        host.append(useOriginal);
+      }
     });
     previous.disabled = state.calendarYear === MIN_YEAR && state.month === 1;
     advance.disabled = state.calendarYear === currentYear && state.month === currentMonth;
@@ -354,19 +365,27 @@
       tableCell.append(dom("span", "mr-day-status", future ? pending : "자료 없음"));
       return;
     }
-    const kind = weatherKind(row.rainTotal);
+    const raw = row.originalCells;
+    const kind = weatherKind(raw ? rainForIcon(raw[6]) : row.rainTotal);
     const snapshot = dom("div", "mr-day-snapshot");
     if (kind) snapshot.append(weatherIcon(kind));
     const temperature = dom("div", "mr-day-temp");
     [["mr-temp-mean", "평균", row.temperatureMean], ["mr-temp-max", "최고", row.temperatureMax],
-      ["mr-temp-min", "최저", row.temperatureMin]].forEach(([type, label, value]) => {
+      ["mr-temp-min", "최저", row.temperatureMin]].forEach(([type, label, value], index) => {
       const line = dom("span", `mr-temp-line ${type}`);
-      line.append(dom("span", "mr-temp-label", label), dom("span", "mr-temp-value", finite(value) ? `${displayNumber(value)}°` : "—"));
+      line.append(dom("span", "mr-temp-label", label), dom("span", "mr-temp-value",
+        raw ? raw[index] ?? "" : finite(value) ? `${displayNumber(value)}°` : "—"));
       temperature.append(line);
     });
     snapshot.append(temperature);
     tableCell.append(snapshot);
-    tableCell.append(dom("span", "mr-day-rain", `강수 ${observedRain(row.rainTotal) ? `${dailyRainLabel(row.rainTotal)} mm` : "—"}`));
+    if (raw) {
+      const amount = dom("span", "mr-day-rain");
+      amount.append(dom("span", "", "강수 "), dom("span", "mr-raw-rain", raw[6] ?? ""));
+      tableCell.append(amount);
+    } else {
+      tableCell.append(dom("span", "mr-day-rain", `강수 ${observedRain(row.rainTotal) ? `${dailyRainLabel(row.rainTotal)} mm` : "—"}`));
+    }
     if (row.status === "partial") tableCell.append(dom("span", "mr-day-status", "일부 자료 누락"));
   }
 
@@ -414,6 +433,14 @@
       legend.append(item);
     });
     const note = dom("p", "mr-note", "해 아이콘은 강수량이 0 mm인 날의 표시이며, 실제 하늘 상태를 뜻하지 않습니다. 자료가 없으면 아이콘을 표시하지 않습니다.");
+    if (state.calendar.original) {
+      const sourceLink = dom("a", "", "덕진면 원본표 보기");
+      sourceLink.href = "#deokjin-original";
+      const source = dom("p", "mr-calendar-coverage");
+      source.append(dom("span", "", "기온 ℃ · 강수 mm · 농촌진흥청 일별 관측값 그대로 · "), sourceLink);
+      calendarBody.replaceChildren(source, view(table, "요일별 덕진면 관측 달력"), legend, note);
+      return;
+    }
     const elapsed = [...days.values()].filter(row => row.status !== "future");
     const knownRain = elapsed.filter(row => row.status !== "missing" && observedRain(row.rainTotal));
     const confirmed = elapsed.filter(row => row.status === "complete").length;
@@ -441,6 +468,19 @@
     return value;
   }
 
+  function rainForIcon(raw) {
+    // Only classify the icon. Keep the source cell unchanged for visible text.
+    return typeof raw === "string" && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw.trim()) ? Number(raw) : null;
+  }
+
+  function originalMonth(year, month) {
+    return {original: true, days: Array.from({length: monthLength(year, month)}, (_, index) => {
+      const date = `${year}-${String(month).padStart(2, "0")}-${String(index + 1).padStart(2, "0")}`;
+      const originalCells = originalRows.get(date);
+      return {date, originalCells, status: originalCells ? "complete" : date > originalLatest ? "future" : "missing"};
+    })};
+  }
+
   async function loadAnnual() {
     state.annualJob?.abort();
     state.annual = null;
@@ -465,12 +505,14 @@
     state.calendar = null;
     const ids = calendarStationIds();
     if (!ids.length) return message(calendarBody, "조회할 관측지를 선택하세요.");
-    if (!state.calendarVisible) return;
+    if (!state.calendarVisible) return message(calendarBody, "달력이 화면에 표시되면 관측자료를 불러옵니다.");
     const job = new AbortController();
     state.calendarJob = job;
     message(calendarBody, "관측 달력을 불러오는 중입니다.");
     try {
-      const result = await requestYear(ids, state.calendarYear, state.month, job.signal);
+      const result = originalLatest && ids[0] === RDA_ID
+        ? originalMonth(state.calendarYear, state.month)
+        : await requestYear(ids, state.calendarYear, state.month, job.signal);
       if (job.signal.aborted) return;
       state.calendar = result;
       renderCalendar();
@@ -560,8 +602,12 @@
   message(chartBody, "조회할 관측지를 선택하세요.");
   message(calendarBody, "조회할 관측지를 선택하세요.");
 
-  function normalizeStations(ids) {
-    return [...new Set(ids.map(String).filter(id => published ? state.names.has(id) : id === RDA_ID || /^1[1-6]$/.test(id)))].sort();
+  function normalizeStations(ids, calendar = false) {
+    const requested = ids.map(String);
+    if (calendar && originalLatest && requested.includes(RDA_ID)) return [RDA_ID];
+    return [...new Set(requested.filter(id => published
+      ? state.names.has(id) && (id !== RDA_ID || (!originalLatest && !publicArchive))
+      : id === RDA_ID || /^1[1-6]$/.test(id)))].sort();
   }
 
   function normalizeLatest(date) {
@@ -577,9 +623,9 @@
     setStations(ids, defaultId, latestIsoDate, {calendarIds, calendarLatestIsoDate = latestIsoDate} = {}) {
       const annualIds = normalizeStations(Array.isArray(ids) && ids.length ? ids : [defaultId]);
       state.independentViews = Array.isArray(calendarIds);
-      const dailyIds = state.independentViews ? normalizeStations(calendarIds) : annualIds;
+      const dailyIds = state.independentViews ? normalizeStations(calendarIds, true) : annualIds;
       const latest = normalizeLatest(latestIsoDate);
-      const dailyLatest = normalizeLatest(calendarLatestIsoDate);
+      const dailyLatest = originalLatest && dailyIds[0] === RDA_ID ? originalLatest : normalizeLatest(calendarLatestIsoDate);
       const annualScopeChanged = state.ids.join() !== annualIds.join();
       const calendarScopeChanged = state.calendarIds.join() !== dailyIds.join();
       const discardOverride = state.calendarOverride !== null && (annualScopeChanged || calendarScopeChanged);

@@ -8,20 +8,20 @@
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./station-picker.css">
-  <link rel="stylesheet" href="./monthly-rain.css">
-  <link rel="stylesheet" href="./public-dashboard.css?v=20261209072208745">
-  <link rel="stylesheet" href="./fig-guide.css?v=20261209072208745">
-  <link rel="stylesheet" href="./deokjin-original.css?v=20261209072208745">
-  <script src="./deokjin-original-data.js?v=20261209072208745" defer></script>
-  <script src="./deokjin-original.js?v=20261209072208745" defer></script>
-  <script src="./map-data.js?v=20261209072208745" defer></script>
-  <script src="./ri-data.js?v=20261209072208745" defer></script>
-  <script src="./daily-strip.js?v=20261209072208745" defer></script>
-  <script src="./observation-archive.js?v=20261209072208745" defer></script>
-  <script src="./published-data.js?v=20261209072208745" defer></script>
-  <script src="./monthly-rain.js?v=20261209072208745" defer></script>
-  <script src="./fig-guide.js?v=20261209072208745" defer></script>
-  <script src="./app.js?v=20261209072208745" defer></script>
+  <link rel="stylesheet" href="./monthly-rain.css?v=20261209074737409">
+  <link rel="stylesheet" href="./public-dashboard.css?v=20261209074737409">
+  <link rel="stylesheet" href="./fig-guide.css?v=20261209074737409">
+  <link rel="stylesheet" href="./deokjin-original.css?v=20261209074737409">
+  <script src="./deokjin-original-data.js?v=20261209074737409" defer></script>
+  <script src="./deokjin-original.js?v=20261209074737409" defer></script>
+  <script src="./map-data.js?v=20261209074737409" defer></script>
+  <script src="./ri-data.js?v=20261209074737409" defer></script>
+  <script src="./daily-strip.js?v=20261209074737409" defer></script>
+  <script src="./observation-archive.js?v=20261209074737409" defer></script>
+  <script src="./published-data.js?v=20261209074737409" defer></script>
+  <script src="./monthly-rain.js?v=20261209074737409" defer></script>
+  <script src="./fig-guide.js?v=20261209074737409" defer></script>
+  <script src="./app.js?v=20261209074737409" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">본문 바로가기</a>
@@ -93,7 +93,7 @@
                 </summary>
                 <div class="station-picker-panel">
                   <h3>읍·면별 관측지</h3>
-                  <p class="section-caption">기본은 관찰포 전체입니다. 여기서 고른 지점은 달력과 월별 강수량에 함께 적용합니다.</p>
+                  <p class="section-caption">달력 기본은 덕진면 원본, 월별 강수량 기본은 관찰포 전체입니다. 덕진면은 관찰포 평균에 포함되지 않습니다.</p>
                   <div class="station-picker-actions">
                     <button id="station-picker-default" type="button">기본 보기</button>
                     <button id="station-picker-all" type="button">전체 관찰포</button>
@@ -158,7 +158,7 @@
                     <dt>일 평균기온</dt>
                     <dd><span id="representative-temp">—</span><span class="temperature-unit">℃</span></dd>
                   </dl>
-                  <p class="temperature-change"><span>전날 대비</span> <strong id="representative-delta">비교 자료 없음</strong></p>
+                  <p class="temperature-change" id="selected-temperature-change"><span>전날 대비</span> <strong id="representative-delta">비교 자료 없음</strong></p>
                 </div>
                 <dl class="selected-weather" aria-label="덕진면 일별 관측 항목">
                   <div><dt>누적강수량</dt><dd><span id="representative-rain">—</span> <small>mm</small></dd></div>
@@ -175,7 +175,7 @@
             </section>
             <section class="detail-card" aria-labelledby="selected-title">
               <div class="detail-heading">
-                <span class="detail-label">날씨 · 실측</span>
+                <span class="detail-label" id="selected-weather-mode">날씨 · 실측</span>
                 <span id="selected-status" class="status-chip" hidden></span>
               </div>
               <h3 id="selected-title">관측지를 선택하세요</h3>
@@ -196,7 +196,10 @@
               </dl>
               <p hidden id="selected-coverage" class="coverage"></p>
             </section>
-            <a class="calendar-jump" href="#weekly">날씨 자세히</a>
+            <div class="public-weather-actions">
+              <a class="calendar-jump" id="selected-weather-link" href="#weekly">날씨 자세히</a>
+              <button class="calendar-jump" id="selected-deokjin-default" type="button" hidden>덕진면 기본 날씨 보기</button>
+            </div>
 <section id="fig-guide" class="fig-guide" aria-labelledby="fig-guide-title">
   <div class="fig-guide-heading">
     <h3 id="fig-guide-title">무화과 길잡이</h3>
