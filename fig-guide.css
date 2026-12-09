@@ -26,6 +26,24 @@
   font-size: .875rem;
 }
 .fig-guide-crop select { min-height: 2rem; }
+.fig-guide-default {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .3rem .55rem;
+  margin-bottom: .6rem;
+  font-size: .875rem;
+  color: var(--muted);
+}
+.fig-guide-default button {
+  min-height: 2rem;
+  padding: .2rem .55rem;
+  border: 1px solid #a7b9c2;
+  border-radius: .43rem;
+  background: white;
+  color: var(--navy);
+}
+.fig-guide-default button:hover { background: #e9f1f4; }
 .fig-guide-muted {
   font-size: .8125rem;
   color: var(--muted);

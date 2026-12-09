@@ -71,11 +71,44 @@
       : "선택 지점의 표시 가능한 일별 관측값이 없습니다.";
   }
 
-  const guidesByCrop = new Map([["fig", guideFor]]);
+  const guidesByCrop = new Map([["fig", {name: "무화과", guideFor}]]);
   const defaultCrop = "fig";
-  let selectedCrop = defaultCrop;
+  const cropStorageKey = "yeongam-weather.default-crop";
+  let savedCrop = readSavedCrop();
+  let selectedCrop = savedCrop ?? defaultCrop;
   let previousInput;
   let boundPicker;
+  let boundSaveButton;
+
+  function readSavedCrop() {
+    if (typeof window === "undefined") return null;
+    try {
+      const value = window.localStorage?.getItem(cropStorageKey);
+      return guidesByCrop.has(value) ? value : null;
+    } catch {
+      // Storage restrictions must not stop the weather dashboard from rendering.
+      return null;
+    }
+  }
+
+  function showPreference(message) {
+    const status = document.getElementById("farm-helper-preference");
+    if (!status) return;
+    const name = guidesByCrop.get(savedCrop ?? defaultCrop).name;
+    const text = message ?? `기본 작물: ${name}${savedCrop ? " (이 브라우저에 저장됨)" : ""}`;
+    if (status.textContent !== text) status.textContent = text;
+  }
+
+  function saveDefaultCrop() {
+    try {
+      window.localStorage.setItem(cropStorageKey, selectedCrop);
+    } catch {
+      showPreference("이 브라우저에서는 기본 작물을 저장할 수 없습니다.");
+      return;
+    }
+    savedCrop = selectedCrop;
+    showPreference();
+  }
 
   // A future signed-in farm profile can pass its saved crop through the same setter.
   function setCrop(value) {
@@ -93,8 +126,14 @@
       picker.addEventListener("change", () => setCrop(picker.value));
       boundPicker = picker;
     }
+    const saveButton = document.getElementById("farm-helper-save-default");
+    if (saveButton && saveButton !== boundSaveButton) {
+      saveButton.addEventListener("click", saveDefaultCrop);
+      boundSaveButton = saveButton;
+    }
     if (picker && picker.value !== selectedCrop) picker.value = selectedCrop;
-    const guide = guidesByCrop.get(selectedCrop)(referenceDate);
+    showPreference();
+    const guide = guidesByCrop.get(selectedCrop).guideFor(referenceDate);
     const put = (key, text) => {
       const node = document.getElementById(`fig-guide-${key}`);
       if (node) node.textContent = text;
