@@ -11,7 +11,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: .35rem .75rem;
+  gap: .35rem .5rem;
   margin-bottom: .6rem;
 }
 .fig-guide-heading h3 {
@@ -19,31 +19,84 @@
   line-height: 1.35;
 }
 .fig-guide-crop {
-  display: inline-flex;
-  align-items: center;
-  gap: .35rem;
+  position: relative;
   color: var(--muted);
   font-size: .875rem;
 }
-.fig-guide-crop select { min-height: 2rem; }
-.fig-guide-default {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .3rem .55rem;
-  margin-bottom: .6rem;
-  font-size: .875rem;
-  color: var(--muted);
-}
-.fig-guide-default button {
+.fig-guide-crop > summary,
+#farm-helper-save-default {
   min-height: 2rem;
   padding: .2rem .55rem;
   border: 1px solid #a7b9c2;
   border-radius: .43rem;
   background: white;
   color: var(--navy);
+  font-size: .875rem;
 }
-.fig-guide-default button:hover { background: #e9f1f4; }
+.fig-guide-crop > summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: .3rem;
+  list-style: none;
+}
+.fig-guide-crop > summary::-webkit-details-marker { display: none; }
+.fig-guide-crop:not([open]) > .fig-guide-crop-list { display: none; }
+.fig-guide-crop > summary::after {
+  content: "";
+  width: .38rem;
+  height: .38rem;
+  margin: -.15rem .05rem 0 .2rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.fig-guide-crop-list {
+  position: absolute;
+  z-index: 5;
+  inset: calc(100% + .22rem) auto auto 0;
+  min-width: 100%;
+  width: max-content;
+  padding: .2rem;
+  border: 1px solid #a7b9c2;
+  border-radius: .43rem;
+  background: white;
+  box-shadow: 0 .3rem .65rem #142b4026;
+}
+.fig-guide-crop-list button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+  width: 100%;
+  min-height: 2rem;
+  border: 0;
+  border-radius: .25rem;
+  padding: .24rem .45rem;
+  background: white;
+  color: var(--navy);
+}
+.fig-guide-crop-list button[aria-pressed="true"] { background: #edf6f0; font-weight: 700; }
+.fig-guide-crop-list button:hover,
+.fig-guide-crop > summary:hover,
+#farm-helper-save-default:hover { background: #e9f1f4; }
+.fig-guide-crop-list [data-default-badge] {
+  padding-inline: .3rem;
+  border-radius: .25rem;
+  background: #e2eee8;
+  color: #285746;
+  font-size: .8125rem;
+  font-weight: 700;
+}
+#farm-helper-save-default {
+  margin-left: auto;
+}
+.fig-guide-pending,
+.fig-guide-save-error {
+  font-size: .875rem;
+  color: var(--muted);
+}
+.fig-guide-save-error { padding-bottom: .5rem; color: #852b21; }
 .fig-guide-muted {
   font-size: .8125rem;
   color: var(--muted);

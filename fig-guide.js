@@ -71,7 +71,12 @@
       : "선택 지점의 표시 가능한 일별 관측값이 없습니다.";
   }
 
-  const guidesByCrop = new Map([["fig", {name: "무화과", guideFor}]]);
+  const guidesByCrop = new Map([
+    ["fig", {name: "무화과", guideFor}],
+    ["rice", {name: "벼"}],
+    ["sweet-potato", {name: "고구마"}],
+    ["tomato", {name: "토마토"}],
+  ]);
   const defaultCrop = "fig";
   const cropStorageKey = "yeongam-weather.default-crop";
   let savedCrop = readSavedCrop();
@@ -91,23 +96,34 @@
     }
   }
 
-  function showPreference(message) {
+  function showPreference(message, failed = false) {
     const status = document.getElementById("farm-helper-preference");
     if (!status) return;
-    const name = guidesByCrop.get(savedCrop ?? defaultCrop).name;
-    const text = message ?? `기본 작물: ${name}${savedCrop ? " (이 브라우저에 저장됨)" : ""}`;
-    if (status.textContent !== text) status.textContent = text;
+    status.className = failed ? "fig-guide-save-error" : "visually-hidden";
+    status.textContent = message;
+  }
+
+  function syncPicker(picker) {
+    const label = document.getElementById("farm-helper-crop-value");
+    if (label) label.textContent = guidesByCrop.get(selectedCrop).name;
+    for (const button of picker?.querySelectorAll("[data-crop]") ?? []) {
+      const crop = button.dataset.crop;
+      button.setAttribute("aria-pressed", String(crop === selectedCrop));
+      const badge = button.querySelector("[data-default-badge]");
+      if (badge) badge.hidden = crop !== (savedCrop ?? defaultCrop);
+    }
   }
 
   function saveDefaultCrop() {
     try {
       window.localStorage.setItem(cropStorageKey, selectedCrop);
     } catch {
-      showPreference("이 브라우저에서는 기본 작물을 저장할 수 없습니다.");
+      showPreference("이 브라우저에서는 기본 작물을 저장할 수 없습니다.", true);
       return;
     }
     savedCrop = selectedCrop;
-    showPreference();
+    syncPicker(boundPicker);
+    showPreference(`기본 작물을 ${guidesByCrop.get(selectedCrop).name}로 저장했습니다.`);
   }
 
   // A future signed-in farm profile can pass its saved crop through the same setter.
@@ -123,7 +139,26 @@
     previousInput = [site, referenceDate];
     const picker = document.getElementById("farm-helper-crop");
     if (picker && picker !== boundPicker) {
-      picker.addEventListener("change", () => setCrop(picker.value));
+      const trigger = document.getElementById("farm-helper-crop-trigger");
+      const closePicker = () => {
+        picker.open = false;
+        trigger?.focus?.();
+      };
+      for (const button of picker.querySelectorAll("[data-crop]")) {
+        button.addEventListener("click", () => {
+          setCrop(button.dataset.crop);
+          showPreference("");
+          closePicker();
+        });
+      }
+      picker.addEventListener("keydown", event => {
+        if (event.key !== "Escape" || !picker.open) return;
+        event.preventDefault();
+        closePicker();
+      });
+      picker.addEventListener("focusout", event => {
+        if (event.relatedTarget && !picker.contains(event.relatedTarget)) picker.open = false;
+      });
       boundPicker = picker;
     }
     const saveButton = document.getElementById("farm-helper-save-default");
@@ -131,9 +166,17 @@
       saveButton.addEventListener("click", saveDefaultCrop);
       boundSaveButton = saveButton;
     }
-    if (picker && picker.value !== selectedCrop) picker.value = selectedCrop;
-    showPreference();
-    const guide = guidesByCrop.get(selectedCrop).guideFor(referenceDate);
+    syncPicker(picker);
+    const crop = guidesByCrop.get(selectedCrop);
+    const cards = document.getElementById("fig-guide-cards");
+    const pending = document.getElementById("farm-helper-pending");
+    if (cards) cards.hidden = !crop.guideFor;
+    if (pending) {
+      pending.hidden = Boolean(crop.guideFor);
+      pending.textContent = crop.guideFor ? "" : `${crop.name} 재배 안내는 준비 중입니다.`;
+    }
+    if (!crop.guideFor) return;
+    const guide = crop.guideFor(referenceDate);
     const put = (key, text) => {
       const node = document.getElementById(`fig-guide-${key}`);
       if (node) node.textContent = text;

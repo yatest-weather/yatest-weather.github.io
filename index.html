@@ -8,20 +8,20 @@
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./station-picker.css">
-  <link rel="stylesheet" href="./monthly-rain.css?v=20261209075235065">
-  <link rel="stylesheet" href="./public-dashboard.css?v=20261209075235065">
-  <link rel="stylesheet" href="./fig-guide.css?v=20261209075235065">
-  <link rel="stylesheet" href="./deokjin-original.css?v=20261209075235065">
-  <script src="./deokjin-original-data.js?v=20261209075235065" defer></script>
-  <script src="./deokjin-original.js?v=20261209075235065" defer></script>
-  <script src="./map-data.js?v=20261209075235065" defer></script>
-  <script src="./ri-data.js?v=20261209075235065" defer></script>
-  <script src="./daily-strip.js?v=20261209075235065" defer></script>
-  <script src="./observation-archive.js?v=20261209075235065" defer></script>
-  <script src="./published-data.js?v=20261209075235065" defer></script>
-  <script src="./monthly-rain.js?v=20261209075235065" defer></script>
-  <script src="./fig-guide.js?v=20261209075235065" defer></script>
-  <script src="./app.js?v=20261209075235065" defer></script>
+  <link rel="stylesheet" href="./monthly-rain.css?v=20261209080619024">
+  <link rel="stylesheet" href="./public-dashboard.css?v=20261209080619024">
+  <link rel="stylesheet" href="./fig-guide.css?v=20261209080619024">
+  <link rel="stylesheet" href="./deokjin-original.css?v=20261209080619024">
+  <script src="./deokjin-original-data.js?v=20261209080619024" defer></script>
+  <script src="./deokjin-original.js?v=20261209080619024" defer></script>
+  <script src="./map-data.js?v=20261209080619024" defer></script>
+  <script src="./ri-data.js?v=20261209080619024" defer></script>
+  <script src="./daily-strip.js?v=20261209080619024" defer></script>
+  <script src="./observation-archive.js?v=20261209080619024" defer></script>
+  <script src="./published-data.js?v=20261209080619024" defer></script>
+  <script src="./monthly-rain.js?v=20261209080619024" defer></script>
+  <script src="./fig-guide.js?v=20261209080619024" defer></script>
+  <script src="./app.js?v=20261209080619024" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">본문 바로가기</a>
@@ -203,16 +203,20 @@
 <section id="fig-guide" class="fig-guide" aria-labelledby="fig-guide-title">
   <div class="fig-guide-heading">
     <h3 id="fig-guide-title">농사 도우미</h3>
-    <label class="fig-guide-crop" for="farm-helper-crop">
-      <span>작물</span>
-      <span class="select-wrap"><select id="farm-helper-crop"><option value="fig" selected>무화과</option></select></span>
-    </label>
-  </div>
-  <div class="fig-guide-default">
+    <details id="farm-helper-crop" class="fig-guide-crop">
+      <summary id="farm-helper-crop-trigger">작물 : <strong id="farm-helper-crop-value">무화과</strong></summary>
+      <div class="fig-guide-crop-list" role="group" aria-label="작물 선택">
+        <button type="button" data-crop="fig" aria-pressed="true">무화과 <span data-default-badge>기본</span></button>
+        <button type="button" data-crop="rice" aria-pressed="false">벼 <span data-default-badge hidden>기본</span></button>
+        <button type="button" data-crop="sweet-potato" aria-pressed="false">고구마 <span data-default-badge hidden>기본</span></button>
+        <button type="button" data-crop="tomato" aria-pressed="false">토마토 <span data-default-badge hidden>기본</span></button>
+      </div>
+    </details>
     <button id="farm-helper-save-default" type="button">기본 작물로 저장</button>
-    <span id="farm-helper-preference" role="status">기본 작물: 무화과</span>
   </div>
-  <div class="fig-guide-grid">
+  <p id="farm-helper-preference" class="visually-hidden" role="status"></p>
+  <p id="farm-helper-pending" class="fig-guide-pending" hidden></p>
+  <div id="fig-guide-cards" class="fig-guide-grid">
     <details class="fig-guide-card">
       <summary><strong>생육단계</strong><span id="fig-guide-stage">관측일 확인 필요</span></summary>
       <div class="fig-guide-body">
