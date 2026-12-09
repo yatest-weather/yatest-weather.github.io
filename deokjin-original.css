@@ -1,0 +1,42 @@
+.deokjin-original-shortcut {
+  display: inline-block;
+  margin-inline-start: .35rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.deokjin-original-card {
+  padding: 1rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: .62rem;
+}
+.deokjin-original-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1rem;
+  margin-top: .7rem;
+}
+.deokjin-original-actions button {
+  min-height: 2.7rem;
+  padding: .45rem .8rem;
+  border: 1px solid var(--green);
+  border-radius: .42rem;
+  background: var(--green);
+  color: white;
+  font-weight: 700;
+}
+.deokjin-original-actions button:hover { background: #0e5141; }
+.deokjin-original-filter { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem 1rem; margin: 0 0 .65rem; }
+.deokjin-original-filter select { margin-left: .35rem; padding: .28rem; border: 1px solid var(--line); border-radius: .3rem; background: white; }
+#deokjin-original-direct { margin-top: .8rem; }
+#deokjin-original-rows th { white-space: nowrap; }
+#deokjin-original-frame {
+  display: block;
+  height: clamp(31rem, 78vh, 53rem);
+  width: 100%;
+  margin-top: 1rem;
+  border: 1px solid var(--line);
+  border-radius: .42rem;
+  background: white;
+}

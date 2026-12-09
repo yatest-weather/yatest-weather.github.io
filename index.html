@@ -9,20 +9,26 @@
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./station-picker.css">
   <link rel="stylesheet" href="./monthly-rain.css">
-  <script src="./map-data.js?v=20261209022248518" defer></script>
-  <script src="./ri-data.js?v=20261209022248518" defer></script>
-  <script src="./daily-strip.js?v=20261209022248518" defer></script>
-  <script src="./observation-archive.js?v=20261209022248518" defer></script>
-  <script src="./published-data.js?v=20261209022248518" defer></script>
-  <script src="./monthly-rain.js?v=20261209022248518" defer></script>
-  <script src="./app.js?v=20261209022248518" defer></script>
+  <link rel="stylesheet" href="./public-dashboard.css?v=20261209072208745">
+  <link rel="stylesheet" href="./fig-guide.css?v=20261209072208745">
+  <link rel="stylesheet" href="./deokjin-original.css?v=20261209072208745">
+  <script src="./deokjin-original-data.js?v=20261209072208745" defer></script>
+  <script src="./deokjin-original.js?v=20261209072208745" defer></script>
+  <script src="./map-data.js?v=20261209072208745" defer></script>
+  <script src="./ri-data.js?v=20261209072208745" defer></script>
+  <script src="./daily-strip.js?v=20261209072208745" defer></script>
+  <script src="./observation-archive.js?v=20261209072208745" defer></script>
+  <script src="./published-data.js?v=20261209072208745" defer></script>
+  <script src="./monthly-rain.js?v=20261209072208745" defer></script>
+  <script src="./fig-guide.js?v=20261209072208745" defer></script>
+  <script src="./app.js?v=20261209072208745" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">본문 바로가기</a>
   <header>
     <div class="utility">
       <div class="shell utility-inner">
-        <span>영암 미기상</span>
+        <span>영암군 농업기술센터</span>
         <span id="portal-mode-label" class="local-tag">공개 조회</span>
       </div>
     </div>
@@ -36,9 +42,11 @@
           </span>
         </a>
         <nav aria-label="주요 메뉴">
-          <a href="#monthly-rain">월별 강수량</a>
-          <a href="#overview">관측 현황</a>
-          <a href="#weekly">주간 분석</a>
+          <a href="#overview">상황판</a>
+          <a href="#daily-strip">관측자료</a>
+          <a href="#monthly-rain">강수 분석</a>
+          <a href="#fig-guide">재배 길잡이</a>
+          <a href="#deokjin-original">덕진면 원본</a>
         </nav>
         <dl class="masthead-meta" aria-label="관측자료 기준 시각">
           <div><dt>관측 기준일</dt><dd id="reference-date">—</dd></div>
@@ -51,23 +59,25 @@
   <main id="main">
     <h1 class="visually-hidden">영암날씨 미기상정보시스템</h1>
     <div class="shell dashboard">
-      <p class="request-status" role="note"><strong>공개 일별 관측자료</strong> · 관찰포에서 수집한 일별 집계입니다. 실시간 자료나 예보가 아닙니다.</p>
       <p id="request-status" class="request-status" role="status">저장된 관측자료를 불러오는 중입니다.</p>
       <div id="update-notice" class="update-notice" role="status" hidden>
         <strong>관찰포 자동 업데이트</strong>
         <span id="update-state" class="update-state"></span>
         <span id="update-message"></span>
       </div>
-      <section id="overview" class="section" aria-labelledby="map-title">
+      <section id="overview" class="section public-overview" aria-labelledby="map-title">
         <div class="section-heading">
           <div>
-            <h2 id="map-title">영암 지도</h2>
-            <p id="station-count" class="section-caption">관측지를 선택하면 해당 지점의 관측값을 확인할 수 있습니다.</p>
+            <h2 id="map-title" class="visually-hidden">영암 지도</h2>
+            <p id="station-count" class="visually-hidden">관측지를 선택하면 해당 지점의 관측값을 확인할 수 있습니다.</p>
           </div>
           <div class="filters">
+            <div class="map-area-filter">
             <label>읍·면
               <span class="select-wrap"><select id="area-filter"><option value="">전체</option></select></span>
             </label>
+              <details class="map-reception"><summary id="station-reception-summary">수신 완료 <span id="station-reception-count">—</span></summary><p id="station-reception-detail">수신 상태를 확인하는 중입니다.</p></details>
+            </div>
             <div class="station-network-control">
               <label>관찰포 관측망
                 <span class="select-wrap"><select id="network-filter"><option value="">전체</option></select></span>
@@ -96,8 +106,11 @@
             </div>
           </div>
         </div>
+        <div class="map-layout">
+          <figure class="map-card">
+            <div class="map-stage">
         <form id="ri-form" class="ri-search" role="search" aria-label="영암군 리 검색" novalidate>
-          <label for="ri-query">리 이름 검색</label>
+          <label for="ri-query" class="visually-hidden">리 이름 검색</label>
           <div class="ri-search-row">
             <div class="ri-search-input">
               <input id="ri-query" name="ri" type="search" maxlength="60" autocomplete="off"
@@ -109,9 +122,6 @@
           </div>
           <p id="ri-status" class="ri-status" role="status"></p>
         </form>
-        <div class="map-layout">
-          <figure class="map-card">
-            <div class="map-stage">
               <svg id="observation-map" class="map-svg" preserveAspectRatio="xMidYMid meet" role="group" aria-label="영암 지도">
                 <title>영암 지도</title>
               </svg>
@@ -132,10 +142,12 @@
                 <span><span class="status-dot partial"></span>부분 수신</span>
                 <span><span class="status-dot missing"></span>자료 없음</span>
               </div>
+              <details class="quality-method"><summary>장비 상태 기준(초안)</summary><p class="data-note">노란색: 기준일 미수신·부분 수신 또는 기온·강수 필수값 누락으로 점검이 필요한 지점입니다. 붉은색은 현장 확인 후 수리 요청용으로만 쓰며 현재 자동 적용하지 않습니다.</p></details>
               <div id="map-source" class="map-source">법정리 대표 위치를 표시합니다. 실제 관측장비 위치와 다를 수 있습니다.</div>
             </figcaption>
           </figure>
-          <aside class="side-stack" aria-label="관측 요약">
+          <aside class="side-stack" aria-labelledby="site-day-heading">
+            <h2 id="site-day-heading" class="site-day-heading">지점별 일별 현황</h2>
             <section hidden id="representative" class="detail-card representative-card" aria-labelledby="representative-title">
               <div class="detail-heading"><span class="detail-label">영암 대표 관측</span></div>
               <h3 id="representative-title">덕진면 장선리</h3>
@@ -163,11 +175,13 @@
             </section>
             <section class="detail-card" aria-labelledby="selected-title">
               <div class="detail-heading">
-                <span class="detail-label">선택 관찰포</span>
+                <span class="detail-label">날씨 · 실측</span>
                 <span id="selected-status" class="status-chip" hidden></span>
               </div>
               <h3 id="selected-title">관측지를 선택하세요</h3>
               <p id="selected-context" class="selected-context"></p>
+              <p id="selected-public-address" class="data-note" hidden></p>
+              <p id="selected-quality-badge" class="quality-badge" hidden>자료 점검 후보 · 센서 고장 판정이 아닙니다.</p>
               <div class="temperature-hero">
                 <dl>
                   <dt>평균기온</dt>
@@ -182,6 +196,57 @@
               </dl>
               <p hidden id="selected-coverage" class="coverage"></p>
             </section>
+            <a class="calendar-jump" href="#weekly">날씨 자세히</a>
+<section id="fig-guide" class="fig-guide" aria-labelledby="fig-guide-title">
+  <div class="fig-guide-heading">
+    <h3 id="fig-guide-title">무화과 길잡이</h3>
+    <p id="fig-guide-context">선택한 지점의 관측일에 맞춘 시기별 참고 안내</p>
+  </div>
+  <div class="fig-guide-grid">
+    <details class="fig-guide-card">
+      <summary><strong>생육단계</strong><span id="fig-guide-stage">관측일 확인 필요</span></summary>
+      <div class="fig-guide-body">
+        <p id="fig-guide-stage-detail">재배 방식과 품종에 따라 실제 생육 시기는 달라집니다.</p>
+        <p class="fig-guide-muted">관측된 생육 단계가 아닙니다.</p>
+        <details class="fig-guide-source">
+          <summary>시기별 참고표</summary>
+          <dl class="fig-guide-calendar">
+            <div><dt>겨울</dt><dd>노지 월동 관리</dd></div>
+            <div><dt>3월 하순</dt><dd>무가온 발아기</dd></div>
+            <div><dt>5월 중순</dt><dd>무가온 열매달림기</dd></div>
+            <div><dt>8월 상순</dt><dd>무가온 수확 시작 참고</dd></div>
+          </dl>
+        </details>
+        <a href="https://www.nongsaro.go.kr/portal/ps/psb/psbl/workScheduleDtl.ps?cntntsNo=30660&amp;menuId=PS00087">농사로 무가온 무화과 일정</a>
+      </div>
+    </details>
+    <details class="fig-guide-card">
+      <summary><strong>기상위험</strong><span id="fig-guide-risk">현장 점검 참고</span></summary>
+      <div class="fig-guide-body">
+        <p id="fig-guide-risk-detail">선택 관측일의 지점 자료를 확인하세요.</p>
+        <p id="fig-guide-observed" class="fig-guide-observed"></p>
+        <p class="fig-guide-muted">관측값과 계절 점검 항목입니다. 예보나 자동 피해 경보는 아닙니다.</p>
+        <a href="https://www.nongsaro.go.kr/portal/ps/psb/psbb/farmUseTechDtl.ps?farmPrcuseSeqNo=100000159393&amp;menuId=PS00072">전남농업기술원 노지 동해경감 안내</a>
+      </div>
+    </details>
+    <details class="fig-guide-card">
+      <summary><strong>병해충</strong><span id="fig-guide-pest">현장 예찰 필요</span></summary>
+      <div class="fig-guide-body">
+        <p id="fig-guide-pest-detail">관측소 기상자료만으로 병해충 발생을 확인할 수 없습니다.</p>
+        <p class="fig-guide-muted">시설재배 안내를 참고한 예찰입니다. 실제 발생 또는 방제 시기 판정은 아닙니다.</p>
+        <a href="https://www.nongsaro.go.kr/portal/ps/psb/psbl/workScheduleDtl.ps?cntntsNo=30660&amp;menuId=PS00087">농사로 무화과 병해충 항목</a>
+      </div>
+    </details>
+    <details class="fig-guide-card">
+      <summary><strong>추천 작업</strong><span id="fig-guide-work">현장 상태 확인</span></summary>
+      <div class="fig-guide-body">
+        <p id="fig-guide-work-detail">작형과 실제 포장 상태를 먼저 확인하세요.</p>
+        <p class="fig-guide-muted">계절별 점검 항목이며 작업 지시가 아닙니다.</p>
+        <a href="https://www.nongsaro.go.kr/portal/ps/psb/psbl/workScheduleDtl.ps?cntntsNo=30660&amp;menuId=PS00087">농사로 재배 관리 자료</a>
+      </div>
+    </details>
+  </div>
+</section>
           </aside>
         </div>
       </section>
@@ -281,13 +346,42 @@
         <div id="monthly-rain-content"></div>
       </section>
 
+      <section id="deokjin-original" class="section" aria-labelledby="deokjin-original-title">
+        <div class="section-heading"><div>
+          <h2 id="deokjin-original-title">덕진면 농업기상 원본</h2>
+          <p class="section-caption">농진청이 제공한 일별 관측값입니다. 수치·소수 자릿수를 그대로 표시하며, 관찰포 평균과 집계에는 포함하지 않습니다.</p>
+        </div></div>
+        <div class="deokjin-original-card">
+          <div id="deokjin-original-data" hidden>
+            <div class="deokjin-original-filter">
+              <label>관측월 <select id="deokjin-original-month"></select></label>
+              <span id="deokjin-original-range" class="data-note"></span>
+            </div>
+            <div class="table-wrap" tabindex="0" role="region" aria-label="덕진면 일별 관측 원본표">
+              <table>
+                <caption class="visually-hidden">덕진면 농진청 일별 관측 원본값</caption>
+                <thead><tr><th scope="col">날짜</th><th scope="col">평균기온 (℃)</th><th scope="col">최고기온 (℃)</th><th scope="col">최저기온 (℃)</th><th scope="col">습도 (%)</th><th scope="col">풍향</th><th scope="col">풍속 (m/s)</th><th scope="col">강수량 (mm)</th><th scope="col">일사량 (MJ/㎡)</th><th scope="col">일조시간 (hr:mm)</th></tr></thead>
+                <tbody id="deokjin-original-rows"></tbody>
+              </table>
+            </div>
+            <p class="data-note">공란과 결측 표시는 원본을 따릅니다. 저장본에서 제공하지 않은 항목은 공란으로 둡니다.</p>
+          </div>
+          <p id="deokjin-original-direct">다른 기간은 공식 화면에서 <strong>전남광주통합특별시 → 영암군 덕진면</strong>을 선택한 뒤 <strong>조회 → 일 별</strong>로 확인하세요.</p>
+          <div class="deokjin-original-actions">
+            <button id="deokjin-original-open" type="button" aria-expanded="false" aria-controls="deokjin-original-frame" hidden>농진청 원본 화면 열기</button>
+            <a href="https://weather.rda.go.kr/analysis/inquiry.do" target="_blank" rel="noopener noreferrer">농업날씨365에서 직접 열기</a>
+          </div>
+          <p class="data-note">출처: 농촌진흥청 국립농업과학원 · 농업날씨365 기간별조회 · 비상업적 공개 조회.</p>
+          <iframe id="deokjin-original-frame" title="농촌진흥청 농업날씨365 공식 기간별조회 화면" sandbox="allow-scripts allow-forms allow-same-origin" referrerpolicy="no-referrer" hidden></iframe>
+        </div>
+      </section>
     </div>
   </main>
 
   <footer class="footer">
     <div class="shell footer-inner">
-      <strong>영암 미기상</strong>
-      <span>출처: 영암군 무화과 관찰포 일별 집계 · 한국 표준시(KST) · <a href="https://weather.rda.go.kr/analysis/inquiry.do">덕진면 농업기상 원본 조회</a></span>
+      <strong>영암군 농업기술센터</strong>
+      <span>출처: 영암군 무화과 관찰포 일별 집계 · 한국 표준시(KST)</span>
     </div>
   </footer>
 </body>

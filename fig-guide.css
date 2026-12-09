@@ -1,0 +1,111 @@
+.fig-guide {
+  container-type: inline-size;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: .62rem;
+  padding: .85rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+.fig-guide-heading {
+  display: grid;
+  gap: .18rem;
+  margin-bottom: .6rem;
+}
+.fig-guide-heading h3 {
+  font-size: 1.05rem;
+  line-height: 1.35;
+}
+#fig-guide-context,
+.fig-guide-muted {
+  font-size: .8125rem;
+  color: var(--muted);
+}
+.fig-guide-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .48rem;
+  align-items: start;
+}
+@container (min-width: 17rem) {
+  .fig-guide-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fig-guide-card[open] {
+    grid-column: 1 / -1;
+  }
+}
+.fig-guide-card {
+  border: 1px solid var(--line);
+  border-radius: .46rem;
+  background: #f7fafb;
+  min-width: 0;
+}
+.fig-guide-card > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .12rem .35rem;
+  padding: .55rem .58rem;
+  cursor: pointer;
+  list-style: none;
+  border-radius: inherit;
+}
+.fig-guide-card > summary::-webkit-details-marker {
+  display: none;
+}
+.fig-guide-card > summary strong {
+  color: var(--navy);
+  line-height: 1.3;
+  font-size: .9375rem;
+}
+.fig-guide-card > summary span {
+  grid-row: 2;
+  overflow-wrap: anywhere;
+  font-size: .875rem;
+}
+.fig-guide-card > summary::after {
+  content: "+";
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  color: var(--green);
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+.fig-guide-card[open] > summary::after {
+  content: "−";
+}
+.fig-guide-card summary:focus-visible {
+  outline: 3px solid #a5570e;
+  outline-offset: 2px;
+}
+.fig-guide-body {
+  display: grid;
+  gap: .43rem;
+  padding: .6rem;
+  border-top: 1px solid var(--line);
+  font-size: .875rem;
+}
+.fig-guide-observed:empty {
+  display: none;
+}
+.fig-guide-observed {
+  font-variant-numeric: tabular-nums;
+}
+.fig-guide-source > summary {
+  cursor: pointer;
+  color: var(--green);
+}
+.fig-guide-calendar {
+  margin-top: .35rem;
+}
+.fig-guide-calendar > div {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: .5rem;
+  border-bottom: 1px solid var(--line);
+  padding-block: .2rem;
+}
+.fig-guide-calendar dt {
+  font-weight: 650;
+}

@@ -583,6 +583,13 @@ function applyFilters() {
   elements["station-count"].textContent = state.visible.length
     ? `관측소 ${state.visible.length}곳 · 수신 완료 ${complete} · 부분 수신 ${partial} · 자료 없음 ${missing}`
     : "현재 조건에 해당하는 관측소가 없습니다.";
+  const reception = document.getElementById("station-reception-count");
+  if (reception) {
+    const details = `수신 불량 ${partial + missing}건 · 부분 수신 ${partial}곳 · 미수신 ${missing}곳`;
+    reception.textContent = `${complete}곳`;
+    document.getElementById("station-reception-summary").setAttribute("title", details);
+    document.getElementById("station-reception-detail").textContent = details;
+  }
   renderMap();
   renderTable();
   updateSelection();
@@ -830,6 +837,13 @@ function renderMapContext(svg, scale, detailed) {
   svg.append(layer);
 }
 
+function publicDataQuality(site) {
+  if (!published || !site || !state.archiveDate) return null;
+  const {summary} = site;
+  return statusOf(site) !== "complete" || ["temperatureMean", "temperatureMin", "temperatureMax", "rainTotal"].some(key => !finite(summary?.[key]))
+    ? "warning" : null;
+}
+
 function renderMap() {
   const svg = elements["observation-map"];
   riHover.layer = null;
@@ -891,9 +905,11 @@ function renderMap() {
       tabindex: 0,
       "aria-label": `${site.area} ${site.name}, ${statusNames[statusOf(site)]}`,
     });
+    const quality = publicDataQuality(site);
+    if (quality) marker.setAttribute("data-quality", quality);
     const village = villagesByCode.get(String(site.riCode)) ?? villages.find(entry => stationForVillage(entry)?.id === site.id);
     if (village) marker.setAttribute("data-ri-code", village.code);
-    marker.append(svgElement("title", {}, `${site.area} ${site.name} · ${statusNames[statusOf(site)]}`));
+    marker.append(svgElement("title", {}, `${site.area} ${site.name} · ${statusNames[statusOf(site)]}${quality ? " · 자료 점검 후보" : ""}`));
     if (display.x !== point.x || display.y !== point.y) {
       marker.append(svgElement("line", {
         x1: point.x, y1: point.y, x2: display.x, y2: display.y, class: "marker-leader",
@@ -948,7 +964,9 @@ function renderMap() {
   svg.append(riHover.layer);
   if (map.attribution?.label) {
     elements["map-source"].replaceChildren(
-      textElement("span", "법정리 대표 위치 · 실제 장비 위치와 다를 수 있음"),
+      textElement("span", state.stations.some(site => site.stationPosition)
+        ? "확인된 공개 위치를 사용하며, 나머지는 법정리 대표 위치입니다."
+        : "법정리 대표 위치 · 실제 장비 위치와 다를 수 있음"),
       textElement("span", map.attribution.label),
     );
   }
@@ -1043,6 +1061,14 @@ function renderSelected() {
   elements["selected-status"].hidden = !site;
   statusChip(elements["selected-status"], site);
   elements["selected-context"].textContent = site ? `${site.area} · ${site.networkName} · 관측소 ${site.id}` : emptyMessage ?? "";
+  const address = document.getElementById("selected-public-address");
+  if (address) {
+    address.hidden = !site?.publicAddress;
+    address.textContent = site?.publicAddress ?? "";
+  }
+  const quality = document.getElementById("selected-quality-badge");
+  if (quality) quality.hidden = !publicDataQuality(site);
+  window.renderFigGuide?.(site, state.archiveDate);
   elements["selected-temp"].textContent = valueText(site?.summary?.temperatureMean);
   renderDelta(elements["selected-delta"], site?.summary?.temperatureDelta);
   elements["selected-rain"].textContent = valueText(site?.summary?.rainTotal);

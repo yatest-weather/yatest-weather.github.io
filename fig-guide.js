@@ -1,0 +1,94 @@
+(() => {
+  "use strict";
+
+  function dateParts(value) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? "");
+    if (!match) return null;
+    const [, year, month, day] = match.map(Number);
+    const date = new Date(value + "T00:00:00Z");
+    if (!Number.isFinite(+date) || date.toISOString().slice(0, 10) !== value) return null;
+    return {year, month, day};
+  }
+
+  function guideFor(date) {
+    const parts = dateParts(date);
+    if (!parts) return {
+      stage: "관측일 확인 필요",
+      stageDetail: "기준일을 확인할 수 없어 시기별 단계를 표시하지 않습니다.",
+      risk: "현장 점검 참고",
+      riskDetail: "기상 피해 여부는 관측값만으로 확인할 수 없습니다.",
+      pest: "현장 예찰 필요",
+      pestDetail: "관측소 기상자료만으로 병해충 발생을 확인할 수 없습니다.",
+      work: "현장 상태 확인",
+      workDetail: "작형과 실제 포장 상태를 먼저 확인하세요.",
+    };
+    const {month, day} = parts;
+    const winter = month === 12 || month <= 2;
+    const earlySpring = month === 3 || month === 4;
+    const growth = month === 5 || month === 6;
+    const harvest = month >= 8 && month <= 10;
+    const stage = winter ? "월동 관리 시기"
+      : month === 3 && day < 21 ? "발아 준비 참고"
+        : earlySpring ? "발아·새순 생장 참고"
+          : month === 5 && day < 11 ? "새순 생장 참고"
+            : growth ? "열매달림·생장 참고"
+              : month === 7 ? "과실 성숙 참고"
+                : harvest ? "수확 시기 참고" : "현장 단계 확인";
+    const stageDetail = winter
+      ? "전남 노지 재배 안내의 월동 관리 시기입니다. 가온 시설은 작형이 다를 수 있습니다."
+      : month === 11 ? "수확 종료 여부와 현재 생육 단계를 포장에서 확인하세요."
+        : "농사로 무가온 시설재배 일정에 따른 참고 단계입니다. 품종과 가온·노지 여부에 따라 실제 시기가 다릅니다.";
+    const risk = winter || earlySpring ? "저온·동해 점검" : month <= 8 ? "고온·배수 점검" : "배수·열과 점검";
+    const riskDetail = winter || earlySpring
+      ? "월동 또는 발아기에는 저온에 대비해 피복과 생육 상태를 살펴보세요."
+      : "강수 뒤 고인 물과 배수 상태를 확인하세요. 수확기에는 과실이 터지는지 함께 살펴보세요.";
+    const mite = month >= 4 && month <= 11;
+    const thrips = month >= 5 && month <= 9;
+    const pest = thrips ? "응애·총채벌레 예찰" : mite ? "응애 예찰" : "현장 예찰 필요";
+    const pestDetail = thrips
+      ? "시설재배에서 안내하는 시기입니다. 잎 뒷면과 열매 주변을 살펴 흔적이 있는지 확인하세요."
+      : mite ? "시설재배 응애 예찰 시기입니다. 잎과 열매에 피해 흔적이 있는지 살펴보세요."
+        : "이 시기의 병해충 발생은 단정하지 않습니다. 포장에서 이상 증상을 확인하세요.";
+    const work = winter ? "월동 시설 살피기"
+      : earlySpring ? "피복·새눈 점검" : growth ? "새가지·착과 관찰"
+        : month === 7 ? "과실 성숙 상태 확인" : harvest ? "수확·배수 상태 확인" : "수확 종료 여부 확인";
+    const workDetail = winter ? "노지 피복의 들뜸이나 파손을 살피고 포장별 월동 준비 상태를 확인하세요."
+      : earlySpring ? "서리 가능성과 새눈 상태를 확인하고, 피복을 벗기는 시기는 포장별로 판단하세요."
+        : growth ? "새가지가 겹치는 곳과 열매 달림 상태를 확인하세요."
+          : harvest ? "성숙한 과실과 비가림·배수 상태를 함께 살펴보세요."
+            : "열매의 성숙 정도와 포장 상태를 직접 확인해 작업 시기를 정하세요.";
+    return {stage, stageDetail, risk, riskDetail, pest, pestDetail, work, workDetail};
+  }
+
+  function observedText(summary) {
+    const items = [
+      ["일 최저", summary?.temperatureMin, "℃"],
+      ["일 최고", summary?.temperatureMax, "℃"],
+      ["일 강수량", summary?.rainTotal, "mm"],
+    ].filter(([, value]) => Number.isFinite(value));
+    return items.length
+      ? items.map(([label, value, unit]) => `${label} ${value.toFixed(1)} ${unit}`).join(" · ")
+      : "선택 지점의 표시 가능한 일별 관측값이 없습니다.";
+  }
+
+  function render(site, referenceDate) {
+    const root = document.getElementById("fig-guide");
+    if (!root) return;
+    const date = dateParts(referenceDate);
+    const guide = guideFor(referenceDate);
+    const put = (key, text) => {
+      const node = document.getElementById(`fig-guide-${key}`);
+      if (node) node.textContent = text;
+    };
+    const location = [site?.area, site?.name].filter(Boolean).join(" ");
+    put("context", [location, date ? `${date.year}.${date.month}.${date.day}. 관측 기준` : "일반 참고"].filter(Boolean).join(" · "));
+    for (const key of ["stage", "risk", "pest", "work"]) {
+      put(key, guide[key]);
+      put(`${key}-detail`, guide[`${key}Detail`]);
+    }
+    put("observed", observedText(site?.summary));
+  }
+
+  if (typeof window !== "undefined") window.renderFigGuide = render;
+  if (typeof module !== "undefined") module.exports = {guideFor, observedText};
+})();
