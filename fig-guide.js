@@ -71,17 +71,34 @@
       : "선택 지점의 표시 가능한 일별 관측값이 없습니다.";
   }
 
+  const guidesByCrop = new Map([["fig", guideFor]]);
+  const defaultCrop = "fig";
+  let selectedCrop = defaultCrop;
+  let previousInput;
+  let boundPicker;
+
+  // A future signed-in farm profile can pass its saved crop through the same setter.
+  function setCrop(value) {
+    selectedCrop = guidesByCrop.has(value) ? value : defaultCrop;
+    if (previousInput) render(...previousInput);
+    return selectedCrop;
+  }
+
   function render(site, referenceDate) {
     const root = document.getElementById("fig-guide");
     if (!root) return;
-    const date = dateParts(referenceDate);
-    const guide = guideFor(referenceDate);
+    previousInput = [site, referenceDate];
+    const picker = document.getElementById("farm-helper-crop");
+    if (picker && picker !== boundPicker) {
+      picker.addEventListener("change", () => setCrop(picker.value));
+      boundPicker = picker;
+    }
+    if (picker && picker.value !== selectedCrop) picker.value = selectedCrop;
+    const guide = guidesByCrop.get(selectedCrop)(referenceDate);
     const put = (key, text) => {
       const node = document.getElementById(`fig-guide-${key}`);
       if (node) node.textContent = text;
     };
-    const location = [site?.area, site?.name].filter(Boolean).join(" ");
-    put("context", [location, date ? `${date.year}.${date.month}.${date.day}. 관측 기준` : "일반 참고"].filter(Boolean).join(" · "));
     for (const key of ["stage", "risk", "pest", "work"]) {
       put(key, guide[key]);
       put(`${key}-detail`, guide[`${key}Detail`]);
@@ -89,6 +106,9 @@
     put("observed", observedText(site?.summary));
   }
 
-  if (typeof window !== "undefined") window.renderFigGuide = render;
+  if (typeof window !== "undefined") {
+    window.renderFigGuide = render;
+    window.YeongamFarmHelper = {setCrop};
+  }
   if (typeof module !== "undefined") module.exports = {guideFor, observedText};
 })();

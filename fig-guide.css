@@ -8,15 +8,24 @@
   color: var(--ink);
 }
 .fig-guide-heading {
-  display: grid;
-  gap: .18rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .75rem;
   margin-bottom: .6rem;
 }
 .fig-guide-heading h3 {
   font-size: 1.05rem;
   line-height: 1.35;
 }
-#fig-guide-context,
+.fig-guide-crop {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  color: var(--muted);
+  font-size: .875rem;
+}
+.fig-guide-crop select { min-height: 2rem; }
 .fig-guide-muted {
   font-size: .8125rem;
   color: var(--muted);

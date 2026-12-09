@@ -8,20 +8,20 @@
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./station-picker.css">
-  <link rel="stylesheet" href="./monthly-rain.css?v=20261209074737409">
-  <link rel="stylesheet" href="./public-dashboard.css?v=20261209074737409">
-  <link rel="stylesheet" href="./fig-guide.css?v=20261209074737409">
-  <link rel="stylesheet" href="./deokjin-original.css?v=20261209074737409">
-  <script src="./deokjin-original-data.js?v=20261209074737409" defer></script>
-  <script src="./deokjin-original.js?v=20261209074737409" defer></script>
-  <script src="./map-data.js?v=20261209074737409" defer></script>
-  <script src="./ri-data.js?v=20261209074737409" defer></script>
-  <script src="./daily-strip.js?v=20261209074737409" defer></script>
-  <script src="./observation-archive.js?v=20261209074737409" defer></script>
-  <script src="./published-data.js?v=20261209074737409" defer></script>
-  <script src="./monthly-rain.js?v=20261209074737409" defer></script>
-  <script src="./fig-guide.js?v=20261209074737409" defer></script>
-  <script src="./app.js?v=20261209074737409" defer></script>
+  <link rel="stylesheet" href="./monthly-rain.css?v=20261209074947153">
+  <link rel="stylesheet" href="./public-dashboard.css?v=20261209074947153">
+  <link rel="stylesheet" href="./fig-guide.css?v=20261209074947153">
+  <link rel="stylesheet" href="./deokjin-original.css?v=20261209074947153">
+  <script src="./deokjin-original-data.js?v=20261209074947153" defer></script>
+  <script src="./deokjin-original.js?v=20261209074947153" defer></script>
+  <script src="./map-data.js?v=20261209074947153" defer></script>
+  <script src="./ri-data.js?v=20261209074947153" defer></script>
+  <script src="./daily-strip.js?v=20261209074947153" defer></script>
+  <script src="./observation-archive.js?v=20261209074947153" defer></script>
+  <script src="./published-data.js?v=20261209074947153" defer></script>
+  <script src="./monthly-rain.js?v=20261209074947153" defer></script>
+  <script src="./fig-guide.js?v=20261209074947153" defer></script>
+  <script src="./app.js?v=20261209074947153" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">본문 바로가기</a>
@@ -45,7 +45,7 @@
           <a href="#overview">상황판</a>
           <a href="#daily-strip">관측자료</a>
           <a href="#monthly-rain">강수 분석</a>
-          <a href="#fig-guide">재배 길잡이</a>
+          <a href="#fig-guide">농사 도우미</a>
           <a href="#deokjin-original">덕진면 원본</a>
         </nav>
         <dl class="masthead-meta" aria-label="관측자료 기준 시각">
@@ -202,8 +202,11 @@
             </div>
 <section id="fig-guide" class="fig-guide" aria-labelledby="fig-guide-title">
   <div class="fig-guide-heading">
-    <h3 id="fig-guide-title">무화과 길잡이</h3>
-    <p id="fig-guide-context">선택한 지점의 관측일에 맞춘 시기별 참고 안내</p>
+    <h3 id="fig-guide-title">농사 도우미</h3>
+    <label class="fig-guide-crop" for="farm-helper-crop">
+      <span>작물</span>
+      <span class="select-wrap"><select id="farm-helper-crop"><option value="fig" selected>무화과</option></select></span>
+    </label>
   </div>
   <div class="fig-guide-grid">
     <details class="fig-guide-card">
