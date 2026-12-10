@@ -37,11 +37,34 @@ html[data-portal-mode="published"] .masthead nav { flex-wrap: wrap; gap: .2rem c
 .quality-badge { margin-top: .35rem; color: #70491a; font-size: .875rem; }
 .quality-method { font-size: .875rem; color: var(--muted); }
 .quality-method summary { cursor: pointer; }
+html[data-public-page] .masthead-inner {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  column-gap: clamp(.5rem, 2vw, 1.5rem);
+}
+html[data-public-page] .masthead nav { grid-column: 2; justify-self: center; justify-content: center; }
+html[data-public-page] .masthead nav a[aria-current="page"] {
+  color: var(--green); text-decoration: underline; text-underline-offset: .35em;
+}
+html[data-public-page] .utility .masthead-meta {
+  flex-direction: row; justify-content: flex-end; align-items: baseline; gap: .12rem 1rem;
+  border: 0; padding: .3rem 0;
+}
+html[data-public-page] .utility .masthead-meta dt { color: #d6e1e9; }
+html[data-public-page] .utility .masthead-meta dd { color: #fff; }
+html[data-public-page="main"] #observation-calendar-title {
+  color: var(--navy); font-size: clamp(1.35rem, 3vw, 1.9rem); line-height: 1.25; letter-spacing: -.04em;
+}
+.public-detail-tools { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .65rem; margin-bottom: 1rem; }
+.public-detail-tools > label { color: var(--navy); font-size: .9375rem; font-weight: 700; }
 @media (max-width: 49rem) {
   .public-overview .map-layout { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 41rem) {
   html[data-portal-mode="published"] .masthead nav { grid-column: 1 / -1; }
+  html[data-public-page] .masthead-inner { grid-template-columns: minmax(0, 1fr); row-gap: .18rem; }
+  html[data-public-page] .masthead nav { grid-column: 1 / -1; }
+  html[data-public-page] .utility-inner { gap: .2rem .65rem; align-items: baseline; }
+  html[data-public-page] .utility .masthead-meta { column-gap: .55rem; }
   .public-overview .map-stage .map-svg { height: clamp(14rem, 68vw, 25rem); margin-top: 3.5rem; }
   .public-overview .map-stage .ri-search-row { gap: .3rem; }
   .public-overview .map-stage .ri-search-row button { padding-inline: .5rem; }

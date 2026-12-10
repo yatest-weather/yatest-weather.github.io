@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ko" data-portal-mode="published" data-public-page="details">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="영암군 무화과 관찰포 6곳의 공개 일별 기상 관측자료를 조회합니다.">
+  <title>상세 관측 | 영암날씨 미기상정보시스템</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./station-picker.css">
+  <link rel="stylesheet" href="./monthly-rain.css?v=20261210085902009">
+  <link rel="stylesheet" href="./public-dashboard.css?v=20261210085902009">
+  <link rel="stylesheet" href="./fig-guide.css?v=20261210085902009">
+  <script src="./deokjin-original-data.js?v=20261210085902009" defer></script>
+  <script src="./map-data.js?v=20261210085902009" defer></script>
+  <script src="./ri-data.js?v=20261210085902009" defer></script>
+  <script src="./daily-strip.js?v=20261210085902009" defer></script>
+  <script src="./observation-archive.js?v=20261210085902009" defer></script>
+  <script src="./station-quality.js?v=20261210085902009" defer></script>
+  <script src="./published-data.js?v=20261210085902009" defer></script>
+  <script src="./monthly-rain.js?v=20261210085902009" defer></script>
+  <script src="./fig-guide.js?v=20261210085902009" defer></script>
+  <script src="./app.js?v=20261210085902009" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문 바로가기</a>
+  <header>
+    <div class="utility">
+      <div class="shell utility-inner">
+        <span>영암군 농업기술센터</span>
+        <dl class="masthead-meta" aria-label="관측자료 기준 시각">
+          <div><dt>관측 기준일</dt><dd id="reference-date">—</dd></div>
+          <div><dt>자료 게시 시각</dt><dd id="snapshot-time">—</dd></div>
+        </dl>
+      </div>
+    </div>
+    <div class="masthead">
+      <div class="shell masthead-inner">
+        <a class="brand" href="./">
+          <img class="brand-mark" src="./favicon.svg" alt="" width="44" height="44">
+          <span class="brand-name">
+            <strong>영암날씨</strong>
+            <span>미기상정보시스템</span>
+          </span>
+        </a>
+        <nav aria-label="주요 메뉴">
+          <a href="./">기상 관측 캘린더</a>
+          <a href="./details.html" aria-current="page">상세 관측</a>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <h1 class="visually-hidden">상세 관측</h1>
+    <div class="shell dashboard">
+      <p id="request-status" class="request-status" role="status">저장된 관측자료를 불러오는 중입니다.</p>
+      <div id="update-notice" class="update-notice" role="status" hidden>
+        <strong>관찰포 자동 업데이트</strong>
+        <span id="update-state" class="update-state"></span>
+        <span id="update-message"></span>
+      </div>
+      <div class="public-detail-tools">
+        <label for="detail-station-select">관측지</label>
+        <span class="select-wrap"><select id="detail-station-select"><option value="">불러오는 중…</option></select></span>
+        <details id="station-picker" class="station-picker" hidden>
+          <summary id="station-picker-trigger" class="station-picker-trigger">
+            <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round">
+              <path d="M3 5h14M3 10h14M3 15h14"/>
+              <path d="M7 3v4m6 1v4m-5 1v4" stroke-width="2.4"/>
+            </svg>
+            <span>관측지 선택</span>
+            <span id="station-picker-count" role="status" aria-live="polite" class="station-picker-count"></span>
+          </summary>
+          <div class="station-picker-panel">
+            <h3>읍·면별 관측지</h3>
+            <p class="section-caption">달력 기본은 덕진면, 월별 강수량 기본은 관찰포 전체입니다. 덕진면은 관찰포 평균에 포함되지 않습니다.</p>
+            <div class="station-picker-actions">
+              <button id="station-picker-default" type="button">기본 보기</button>
+              <button id="station-picker-all" type="button">전체 관찰포</button>
+              <button id="station-picker-clear" type="button">모두 해제</button>
+            </div>
+            <div id="station-picker-list" class="station-picker-list" role="group" aria-label="분석에 사용할 관측지"></div>
+            <div id="station-picker-selected" class="station-picker-selected" role="group" aria-label="선택된 관측지"></div>
+          </div>
+        </details>
+        <a id="selected-sites-calendar" class="calendar-jump" href="./#observation-calendar">선택한 관측지 달력 보기</a>
+      </div>
+
+      <section id="weekly" class="section" aria-labelledby="weekly-title">
+        <div class="section-heading">
+          <div>
+            <h2 id="weekly-title">선택 관측소 최근 7일</h2>
+            <p id="chart-context" class="section-caption">관측지를 선택하면 일별 추이를 확인할 수 있습니다.</p>
+          </div>
+          <div class="filters chart-filters">
+            <label class="chart-filter" hidden>자료
+              <span class="select-wrap"><select id="chart-source">
+                <option value="station">선택 관찰포</option>
+                <option value="reference" disabled>덕진면 대표 관측</option>
+              </select></span>
+            </label>
+            <label class="chart-filter" id="chart-resolution-label" hidden>시간 단위
+              <span class="select-wrap"><select id="chart-resolution">
+                <option value="daily">일별</option><option value="hourly">시간별</option>
+              </select></span>
+            </label>
+            <label class="chart-filter">그래프 항목
+              <span class="select-wrap"><select id="metric-select"></select></span>
+            </label>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div id="chart-container" class="chart-container">
+            <svg id="weather-chart" role="img" aria-label="선택 관측소 일별 추이"></svg>
+            <p id="chart-empty" class="chart-empty">표시할 관측자료가 없습니다.</p>
+          </div>
+          <div id="chart-values" class="chart-values" role="region" aria-label="그래프 관측값"></div>
+        </div>
+        <p id="chart-note" class="data-note">자료가 없는 날짜는 그래프에서 끊어 표시합니다. 빈 원은 부분 수신 자료입니다.</p>
+      </section>
+
+      <section id="daily" class="section" aria-labelledby="daily-title">
+        <div class="section-heading">
+          <div>
+            <h2 id="daily-title">관찰포별 일별 집계</h2>
+            <p id="table-date" class="section-caption">저장된 자료의 관측 기준일로 비교합니다.</p>
+          </div>
+        </div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="관측소별 일별 집계 표">
+          <table>
+            <caption class="visually-hidden">관측 기준일의 관측소별 기상 집계</caption>
+            <thead>
+              <tr>
+                <th scope="col">관측소</th>
+                <th scope="col">평균기온 <span>℃</span></th>
+                <th scope="col">최고기온 <span>℃</span></th>
+                <th scope="col">최저기온 <span>℃</span></th>
+                <th scope="col">평균습도 <span>%</span></th>
+                <th scope="col">누적강수량 <span>mm</span></th>
+                <th scope="col">누적일사량 <span>MJ/㎡</span></th>
+                <th scope="col">자료 상태</th>
+              </tr>
+            </thead>
+            <tbody id="station-table-body">
+              <tr><td colspan="8" class="empty-cell">저장된 관측자료를 불러오는 중입니다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="data-note"><strong>0.0</strong>은 실제 관측값 0, <strong>—</strong>는 미집계입니다. 일 누적강수량과 누적일사량은 해당 항목의 유효 분자료가 1,440개일 때 표시합니다.</p>
+        <p class="data-note">기본 범위 검사만 적용한 시험 집계입니다. SFM에 저장한 개별 검열·보정은 반영하지 않습니다.</p>
+      </section>
+
+      <section id="monthly-rain" class="section" aria-labelledby="monthly-rain-title">
+        <div class="section-heading"><div>
+          <h2 id="monthly-rain-title">월별 강수량</h2>
+          <p class="section-caption">관측지별 일강수량을 월 단위로 합산합니다. 여러 지점을 고르면 각 지점의 월 누적강수량을 평균합니다.</p>
+        </div></div>
+        <div id="monthly-rain-content"></div>
+      </section>
+
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="shell footer-inner">
+      <strong>영암군 농업기술센터</strong>
+      <span>출처: 영암군 무화과 관찰포 일별 집계 · 덕진면: 농촌진흥청 국립농업과학원 · 한국 표준시(KST)</span>
+    </div>
+  </footer>
+</body>
+</html>

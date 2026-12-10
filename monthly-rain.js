@@ -9,6 +9,7 @@
   const RAIN_STAGE_LIMITS = [30, 80];
   const RAIN_DAY_MIN_MM = 0.1;
   const published = document.documentElement?.dataset?.portalMode === "published";
+  const publicCalendar = published && ["calendar", "main"].includes(document.documentElement.dataset.publicPage);
   const publicArchive = published && window.YeongamPages?.snapshot?.source === "observations";
   const original = published && window.YeongamRdaOriginal?.source === "rda-daily-original"
     ? window.YeongamRdaOriginal : null;
@@ -109,11 +110,13 @@
 
   const chartRoot = document.getElementById("monthly-rain-content");
   const calendarRoot = document.getElementById("observation-calendar-content");
-  if (!chartRoot || !calendarRoot) return;
+  if (!chartRoot && !calendarRoot) return;
+  const calendarHeading = publicCalendar ? document.getElementById("observation-calendar-title") : null;
 
   const today = kstDate();
   const [currentYear, currentMonth] = today.split("-").map(Number);
-  const state = {ids: [], names: new Map(), latest: "", year: currentYear, annualYearChanged: false, independentViews: false,
+  const state = {ids: [], names: new Map(), referenceLatest: "", latest: "", year: currentYear,
+    annualYearChanged: false, independentViews: !chartRoot || !calendarRoot,
     calendarIds: [], calendarLatest: "", calendarOverride: null, calendarYear: currentYear,
     month: currentMonth, calendarDateChanged: false, compare: false, annual: null, calendar: null,
     annualJob: null, calendarJob: null, annualVisible: !window.IntersectionObserver,
@@ -139,7 +142,7 @@
   chartTools.append(control("조회 연도", yearSelect), control("전년과 비교", compare, "mr-compare"));
   const chartNames = dom("p", "mr-sources");
   const chartBody = dom("div", "mr-chart-body");
-  chartRoot.replaceChildren(chartTools, chartNames, chartBody);
+  chartRoot?.replaceChildren(chartTools, chartNames, chartBody);
 
   const monthStrip = dom("div", "mr-month-strip");
   monthStrip.setAttribute("role", "group");
@@ -164,10 +167,22 @@
   const monthNav = dom("div", "mr-month-nav");
   const monthStep = dom("div", "mr-month-controls");
   monthStep.append(previous, monthText, advance);
-  monthNav.append(calendarYearSelect, monthStep);
+  const representativeButton = publicCalendar ? dom("button", "mr-month-step mr-representative", "영암 대표 기상 [덕진면]") : null;
+  if (representativeButton) {
+    representativeButton.type = "button";
+    representativeButton.addEventListener("click", () => {
+      const [year, month] = representativeLatest().split("-").map(Number);
+      showMonth(year, month, [RDA_ID]);
+    });
+    const sources = dom("div", "mr-calendar-source-controls");
+    sources.append(representativeButton, calendarYearSelect);
+    monthNav.append(sources, monthStep);
+  } else {
+    monthNav.append(calendarYearSelect, monthStep);
+  }
   const calendarNames = dom("p", "mr-sources");
   const calendarBody = dom("div", "mr-calendar-body");
-  calendarRoot.replaceChildren(monthStrip, monthNav, calendarNames, calendarBody);
+  calendarRoot?.replaceChildren(monthStrip, monthNav, calendarNames, calendarBody);
 
   function stationName(id) {
     return state.names.get(id) || (id === RDA_ID ? "덕진면 장선리" : `관측소 ${id}`);
@@ -182,11 +197,18 @@
   }
 
   const calendarStationIds = () => state.calendarOverride ?? state.calendarIds;
+  const representativeLatest = () => originalLatest || (publicArchive ? "" : state.referenceLatest
+    || (state.calendarIds[0] === RDA_ID ? state.calendarLatest : ""));
 
   function syncHeadings() {
     yearField.value = state.year;
     calendarYear.value = state.calendarYear;
     monthText.textContent = `${state.calendarYear}년 ${state.month}월`;
+    if (calendarHeading) calendarHeading.textContent = `${state.month}월 기상 관측 캘린더`;
+    if (representativeButton) {
+      representativeButton.disabled = !representativeLatest();
+      representativeButton.setAttribute("aria-pressed", String(calendarStationIds().join() === RDA_ID));
+    }
     monthButtons.forEach((button, index) => {
       const month = index + 1;
       button.disabled = state.calendarYear === currentYear && month > currentMonth;
@@ -206,7 +228,7 @@
         if (selector?.tagName === "DETAILS") selector.open = true;
       });
       host.replaceChildren(dom("span", "", headingText(ids)), link);
-      if (host === calendarNames && originalLatest && ids[0] !== RDA_ID) {
+      if (host === calendarNames && !publicCalendar && originalLatest && ids[0] !== RDA_ID) {
         const useDeokjin = dom("button", "mr-month-step", "덕진면 보기");
         useDeokjin.type = "button";
         useDeokjin.addEventListener("click", () => showMonth(state.calendarYear, state.month, [RDA_ID]));
@@ -241,6 +263,11 @@
 
   const annualByMonth = result => new Map((result?.months || []).map(summary => [summary.month, summary]));
 
+  function calendarHref(month) {
+    const date = `${state.year}-${String(month).padStart(2, "0")}`;
+    return `./?month=${date}&stations=${state.ids.map(encodeURIComponent).join(",")}#observation-calendar`;
+  }
+
   function monthlyChart(current, before) {
     const measurements = [...current.values(), ...before.values()].map(row => row.rainTotal).filter(finite);
     const max = Math.max(5, ...measurements);
@@ -274,8 +301,14 @@
         }
       });
       group.append(svg("text", {x: center, y: baseline + 24, "text-anchor": "middle", class: "mr-axis"}, `${month}월`));
-      group.addEventListener("click", () => showAnnualMonth(month));
-      plot.append(group);
+      if (!calendarRoot && validMonth(state.year, month)) {
+        const jump = svg("a", {href: calendarHref(month), "aria-label": `${state.year}년 ${month}월 관측 달력 보기`});
+        jump.append(group);
+        plot.append(jump);
+      } else {
+        if (calendarRoot && validMonth(state.year, month)) group.addEventListener("click", () => showAnnualMonth(month));
+        plot.append(group);
+      }
     }
     return view(plot, "월별 강수량 막대그래프");
   }
@@ -296,11 +329,16 @@
       const row = dom("tr");
       const monthCell = dom("th");
       monthCell.scope = "row";
-      const jump = dom("button", "mr-month-link", `${month}월`);
-      jump.type = "button";
-      jump.disabled = state.year === currentYear && month > currentMonth;
+      const available = validMonth(state.year, month);
+      const jump = dom(!calendarRoot && available ? "a" : "button", "mr-month-link", `${month}월`);
+      if (!calendarRoot && available) {
+        jump.href = calendarHref(month);
+      } else {
+        jump.type = "button";
+        jump.disabled = !available;
+        jump.addEventListener("click", () => showAnnualMonth(month));
+      }
       jump.setAttribute("aria-label", `${state.year}년 ${month}월 관측 달력 보기`);
-      jump.addEventListener("click", () => showAnnualMonth(month));
       monthCell.append(jump);
       row.append(monthCell);
       [current.get(month), ...(state.compare ? [before.get(month)] : [])].forEach(value => {
@@ -432,10 +470,12 @@
       item.append(weatherIcon(type, true), dom("span", "", value));
       legend.append(item);
     });
+    const legendRow = publicCalendar ? dom("div", "mr-calendar-legend-row") : legend;
+    if (publicCalendar) legendRow.append(legend, dom("span", "mr-metric-key", "기온 ℃ · 강수 mm"));
     const note = dom("p", "mr-note", "해 아이콘은 강수량이 0 mm인 날의 표시이며, 실제 하늘 상태를 뜻하지 않습니다. 자료가 없으면 아이콘을 표시하지 않습니다.");
     if (state.calendar.original) {
-      const source = dom("p", "mr-calendar-coverage", "기온 ℃ · 강수 mm · 출처: 농촌진흥청");
-      calendarBody.replaceChildren(source, view(table, "요일별 덕진면 관측 달력"), legend, note);
+      const source = dom("p", "mr-calendar-coverage", publicCalendar ? "출처: 농촌진흥청" : "기온 ℃ · 강수 mm · 출처: 농촌진흥청");
+      calendarBody.replaceChildren(source, view(table, "요일별 덕진면 관측 달력"), legendRow, note);
       return;
     }
     const elapsed = [...days.values()].filter(row => row.status !== "future");
@@ -447,7 +487,7 @@
     const rainGap = knownRain.length && knownRain.length < elapsed.length ? " (확인 자료만)" : "";
     const monthlyRain = knownRain.length ? `${displayNumber(rainSum)} mm${rainGap}` : "—";
     const coverage = dom("p", "mr-calendar-coverage", `${period}${rainDays} · ${state.month}월 누적 강수량 ${monthlyRain}`);
-    calendarBody.replaceChildren(coverage, view(table, "요일별 관측 달력"), legend, note);
+    calendarBody.replaceChildren(coverage, view(table, "요일별 관측 달력"), legendRow, note);
     if (calendarStationIds().length > 1) calendarBody.append(dom("p", "mr-note", "평균·최고·최저기온과 강수량은 각각 지점별 일 대표값의 평균입니다. 지점 하나라도 해당 값이 빠지면 평균을 표시하지 않습니다."));
   }
 
@@ -479,6 +519,7 @@
   }
 
   async function loadAnnual() {
+    if (!chartRoot) return;
     state.annualJob?.abort();
     state.annual = null;
     if (!state.ids.length) return message(chartBody, "조회할 관측지를 선택하세요.");
@@ -498,6 +539,7 @@
   }
 
   async function loadCalendar() {
+    if (!calendarRoot) return;
     state.calendarJob?.abort();
     state.calendar = null;
     const ids = calendarStationIds();
@@ -523,8 +565,8 @@
       && Number.isInteger(month) && 1 <= month && month <= 12 && (year !== currentYear || month <= currentMonth);
   }
 
-  function showMonth(year, month, scope = null) {
-    if (!validMonth(year, month)) return;
+  function showMonth(year, month, scope = null, scroll = false) {
+    if (!calendarRoot || !validMonth(year, month)) return;
     const changed = year !== state.calendarYear || month !== state.month
       || (scope !== null && scope.join() !== calendarStationIds().join());
     const annualYearChanged = !state.independentViews && year !== state.year;
@@ -540,7 +582,7 @@
     syncHeadings();
     if (annualYearChanged) loadAnnual();
     if (changed) loadCalendar();
-    if (scope !== null) {
+    if (scroll) {
       calendarRoot.closest("section")?.scrollIntoView();
       monthText.tabIndex = -1;
       monthText.focus({preventScroll: true});
@@ -548,7 +590,7 @@
   }
 
   function showAnnualMonth(month) {
-    showMonth(state.year, month, state.ids);
+    showMonth(state.year, month, state.ids, true);
   }
 
   function stepMonth(step) {
@@ -591,13 +633,13 @@
         }
       });
     }, {rootMargin: "100px"});
-    observer.observe(chartRoot);
-    observer.observe(calendarRoot);
+    if (chartRoot) observer.observe(chartRoot);
+    if (calendarRoot) observer.observe(calendarRoot);
   }
 
   syncHeadings();
-  message(chartBody, "조회할 관측지를 선택하세요.");
-  message(calendarBody, "조회할 관측지를 선택하세요.");
+  if (chartRoot) message(chartBody, "조회할 관측지를 선택하세요.");
+  if (calendarRoot) message(calendarBody, "조회할 관측지를 선택하세요.");
 
   function normalizeStations(ids, calendar = false) {
     const requested = ids.map(String);
@@ -611,16 +653,27 @@
     return typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "";
   }
 
+  function setStationNames(stations, reference) {
+    const entries = [...(Array.isArray(stations) ? stations : []), ...(reference ? [reference] : [])];
+    state.names = new Map(entries.map(station => [String(station.id), [station.area, station.name].filter(Boolean).join(" ")]));
+    state.referenceLatest = normalizeLatest(reference?.referenceDate);
+    syncHeadings();
+  }
+
   window.YeongamMonthlyRain = Object.freeze({
-    setCatalog(stations, reference) {
-      const entries = [...(Array.isArray(stations) ? stations : []), ...(reference ? [reference] : [])];
-      state.names = new Map(entries.map(station => [String(station.id), [station.area, station.name].filter(Boolean).join(" ")]));
-      syncHeadings();
+    setCatalog: setStationNames,
+    setStationNames,
+    showMonth(year, month, ids) {
+      const selected = Array.isArray(ids) ? normalizeStations(ids, true) : [];
+      showMonth(year, month, selected.length ? selected : null);
     },
     setStations(ids, defaultId, latestIsoDate, {calendarIds, calendarLatestIsoDate = latestIsoDate} = {}) {
-      const annualIds = normalizeStations(Array.isArray(ids) && ids.length ? ids : [defaultId]);
-      state.independentViews = Array.isArray(calendarIds);
-      const dailyIds = state.independentViews ? normalizeStations(calendarIds, true) : annualIds;
+      const requested = Array.isArray(ids) && ids.length ? ids : [defaultId];
+      const annualIds = normalizeStations(requested);
+      const hasCalendarIds = Array.isArray(calendarIds);
+      state.independentViews = hasCalendarIds || !chartRoot || !calendarRoot;
+      const dailyIds = hasCalendarIds ? normalizeStations(calendarIds, true)
+        : calendarRoot && !chartRoot ? normalizeStations(requested, true) : annualIds;
       const latest = normalizeLatest(latestIsoDate);
       const dailyLatest = originalLatest && dailyIds[0] === RDA_ID ? originalLatest : normalizeLatest(calendarLatestIsoDate);
       const annualScopeChanged = state.ids.join() !== annualIds.join();

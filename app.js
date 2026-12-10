@@ -44,6 +44,7 @@ const elements = Object.fromEntries([
   "ri-form", "ri-query", "ri-results", "ri-status", "ri-clear",
   "station-picker", "station-picker-trigger", "station-picker-list", "station-picker-selected", "station-picker-all",
   "station-picker-clear", "station-picker-count", "station-picker-default",
+  "detail-station-select",
 ].map(id => [id, document.getElementById(id)]));
 const numberFormat = new Intl.NumberFormat("ko-KR", {
   minimumFractionDigits: 1,
@@ -62,6 +63,8 @@ const timeFormat = new Intl.DateTimeFormat("ko-KR", {
 const SVG = "http://www.w3.org/2000/svg";
 const DEOKJIN_CALENDAR_ID = "rda-526821A001";
 const published = document.documentElement?.dataset?.portalMode === "published";
+const publicPage = published ? document.documentElement.dataset.publicPage : "";
+const publicQuery = publicPage ? new URLSearchParams(window.location.search) : null;
 const state = {
   stations: [],
   visible: [],
@@ -194,6 +197,13 @@ function syncAnalysisStations() {
     calendarIds: defaultView ? [referenceId] : ids,
     calendarLatestIsoDate: defaultView ? original?.date ?? state.reference?.referenceDate ?? null : latest,
   });
+  const selectedSitesCalendar = document.getElementById("selected-sites-calendar");
+  if (selectedSitesCalendar) {
+    selectedSitesCalendar.hidden = !ids.length;
+    const search = new URLSearchParams({stations: ids.join(",")});
+    if (latest) search.set("month", latest.slice(0, 7));
+    selectedSitesCalendar.setAttribute("href", `./?${search}#observation-calendar`);
+  }
 }
 
 function focusPickerChoice(key, value) {
@@ -245,8 +255,8 @@ function renderStationPicker() {
   const active = document.activeElement?.dataset;
   const catalog = analysisStationCatalog();
   const includedIds = analysisStationSelection();
-  const area = elements["area-filter"].value;
-  const network = elements["network-filter"].value;
+  const area = elements["area-filter"]?.value;
+  const network = elements["network-filter"]?.value;
   const choices = [...catalog.values()].filter(site => (!area || site.area === area)
     && (!network || site.networkId === network));
   const areas = new Map();
@@ -323,10 +333,12 @@ function referenceForVillage(village) {
 function renderObservationView() {
   const reference = referenceActive();
   const source = elements["chart-source"];
-  source.options[1].disabled = !hasReferenceData();
-  source.value = reference ? "reference" : "station";
-  elements["chart-resolution-label"].hidden = !reference;
-  if (reference) {
+  if (source) {
+    source.options[1].disabled = !hasReferenceData();
+    source.value = reference ? "reference" : "station";
+    elements["chart-resolution-label"].hidden = !reference;
+  }
+  if (reference && elements["chart-resolution"]) {
     const resolution = elements["chart-resolution"];
     resolution.options[0].disabled = !state.reference?.referenceDate;
     resolution.options[1].disabled = !state.reference?.hourlyDate;
@@ -562,9 +574,14 @@ function fillFilters() {
   const networks = new Map(state.stations.map(site => [site.networkId, site.networkName]));
   setOptions(elements["area-filter"], [...areas].map(area => [area, area]));
   setOptions(elements["network-filter"], [...networks].filter(([id, name]) => id && name));
+  const detailStation = elements["detail-station-select"];
+  if (detailStation) {
+    detailStation.replaceChildren(...state.stations.map(site => new Option(pickerStationLabel(site), site.id)));
+  }
 }
 
 function setOptions(selectElement, entries) {
+  if (!selectElement) return;
   const selected = selectElement.value;
   const choices = [["", "전체"], ...entries];
   const existing = [...selectElement.options];
@@ -575,8 +592,8 @@ function setOptions(selectElement, entries) {
 }
 
 function applyFilters() {
-  const area = elements["area-filter"].value;
-  const network = elements["network-filter"].value;
+  const area = elements["area-filter"]?.value;
+  const network = elements["network-filter"]?.value;
   state.visible = state.stations.filter(site => (!area || site.area === area)
     && (!network || site.networkId === network));
   if (state.villageSelection) {
@@ -593,7 +610,7 @@ function applyFilters() {
   const complete = state.visible.filter(site => statusOf(site) === "complete").length;
   const partial = state.visible.filter(site => statusOf(site) === "partial").length;
   const missing = state.visible.length - complete - partial;
-  elements["station-count"].textContent = state.visible.length
+  if (elements["station-count"]) elements["station-count"].textContent = state.visible.length
     ? `관측소 ${state.visible.length}곳 · 수신 완료 ${complete} · 부분 수신 ${partial} · 자료 없음 ${missing}`
     : "현재 조건에 해당하는 관측소가 없습니다.";
   const reception = document.getElementById("station-reception-count");
@@ -621,9 +638,11 @@ function select(id) {
 }
 
 function updateMapSelection() {
+  const mapElement = elements["observation-map"];
+  if (!mapElement) return;
   const includedIds = analysisStationSelection();
   const deokjin = showingPublicDeokjin();
-  for (const node of elements["observation-map"].querySelectorAll("[data-station]")) {
+  for (const node of mapElement.querySelectorAll("[data-station]")) {
     const id = node.dataset.station ?? node.getAttribute("data-station");
     const active = !deokjin && id === state.selectedId;
     const included = includedIds.has(id);
@@ -631,7 +650,7 @@ function updateMapSelection() {
     node.classList.toggle("analysis-selected", included && state.analysisStationIds !== null);
     node.setAttribute("aria-pressed", String(elements["station-picker"] ? included : active));
   }
-  const referenceMarker = elements["observation-map"].querySelector(".reference-marker");
+  const referenceMarker = mapElement.querySelector(".reference-marker");
   if (referenceMarker) {
     const included = includedIds.has(state.reference?.id);
     referenceMarker.classList.toggle("selected", referenceActive());
@@ -643,11 +662,12 @@ function updateMapSelection() {
 function updateSelection() {
   updateMapSelection();
   const deokjin = showingPublicDeokjin();
-  for (const row of elements["station-table-body"].querySelectorAll("[data-station]")) {
+  for (const row of elements["station-table-body"]?.querySelectorAll("[data-station]") ?? []) {
     const active = !deokjin && row.dataset.station === state.selectedId;
     row.classList.toggle("selected", active);
     row.querySelector("button").setAttribute("aria-pressed", String(active));
   }
+  if (elements["detail-station-select"]) elements["detail-station-select"].value = state.selectedId ?? "";
   renderSelected();
   renderObservationView();
 }
@@ -737,6 +757,7 @@ function showRiHover(svg, event) {
 
 function setupMapZoom() {
   const svg = elements["observation-map"];
+  if (!svg) return;
   elements["map-zoom-in"]?.addEventListener("click", () => zoomMap(mapView.zoom * MAP_ZOOM_STEP));
   elements["map-zoom-out"]?.addEventListener("click", () => zoomMap(mapView.zoom / MAP_ZOOM_STEP));
   elements["map-zoom-reset"]?.addEventListener("click", () => zoomMap(1));
@@ -882,6 +903,7 @@ function publicDataQuality(site) {
 
 function renderMap() {
   const svg = elements["observation-map"];
+  if (!svg) return;
   riHover.layer = null;
   riHover.code = null;
   svg.replaceChildren(svgElement("title", {}, svg.getAttribute("aria-label") || "영암 지도"));
@@ -1057,6 +1079,7 @@ function statusChip(node, station) {
 
 function renderTable(emptyMessage = "현재 조건에 해당하는 관측소가 없습니다.") {
   const body = elements["station-table-body"];
+  if (!body) return;
   body.replaceChildren();
   if (!state.visible.length) {
     const row = body.insertRow();
@@ -1105,7 +1128,9 @@ function renderSelected() {
   const humidityLabel = humidity?.closest?.("div")?.querySelector("dt");
   if (returning) returning.hidden = Boolean(deokjin) || !publicDeokjinDay();
   if (detailsLink) {
-    detailsLink.setAttribute("href", deokjin ? "#observation-calendar" : "#weekly");
+    const weeklyHref = publicPage === "main"
+      ? `./details.html${site ? `?station=${encodeURIComponent(site.id)}` : ""}#weekly` : "#weekly";
+    detailsLink.setAttribute("href", deokjin ? "#observation-calendar" : weeklyHref);
     detailsLink.textContent = deokjin ? "한 달 달력 보기" : "날씨 자세히";
   }
   if (tempChange) tempChange.hidden = Boolean(deokjin);
@@ -1166,6 +1191,7 @@ function renderDelta(trend, delta) {
 }
 
 function renderReference() {
+  if (!elements["representative-title"]) return;
   const site = state.reference;
   const summary = site?.summary;
   const latest = site?.referenceDate;
@@ -1211,6 +1237,7 @@ function chartMetric(hourly, rows) {
 }
 
 function renderChart() {
+  if (!elements["weather-chart"]) return;
   const reference = referenceActive();
   const site = reference ? state.reference : selectedStation();
   const hourly = reference && elements["chart-resolution"].value === "hourly";
@@ -1320,6 +1347,7 @@ function renderUpdate(update) {
 
 function renderReferenceUpdate(update) {
   const notice = elements["representative-update"];
+  if (!notice) return;
   const updateState = Object.hasOwn(updateNames, update?.state) ? update.state : "unavailable";
   const message = typeof update?.message === "string" ? update.message : "";
   state.referenceUpdateState = updateState;
@@ -1356,7 +1384,7 @@ async function loadSnapshot(initial = false) {
     state.archiveDate = snapshot.referenceDate ?? null;
     elements["reference-date"].textContent = fullDate(snapshot.referenceDate);
     elements["snapshot-time"].textContent = timestamp(snapshot.updatedAt);
-    elements["table-date"].textContent = snapshot.referenceDate
+    if (elements["table-date"]) elements["table-date"].textContent = snapshot.referenceDate
       ? `${fullDate(snapshot.referenceDate)} 관측자료`
       : "저장된 관측 기준일이 없습니다.";
     elements["request-status"].hidden = snapshot.source !== "empty";
@@ -1378,6 +1406,14 @@ async function loadSnapshot(initial = false) {
       state.stations = snapshot.stations;
       state.stationSignature = stationSignature;
       const catalog = analysisStationCatalog();
+      if (publicPage && !state.selectedId && catalog.has(publicQuery.get("station"))) {
+        state.selectedId = publicQuery.get("station");
+        state.chartSource = "station";
+      }
+      if (publicPage === "main" && state.analysisStationIds === null) {
+        const requested = (publicQuery.get("stations") ?? "").slice(0, 29).split(",").filter(id => catalog.has(id));
+        if (requested.length) state.analysisStationIds = new Set(requested);
+      }
       if (state.analysisStationIds !== null) {
         state.analysisStationIds = new Set([...state.analysisStationIds].filter(id => catalog.has(id)));
       }
@@ -1386,6 +1422,11 @@ async function loadSnapshot(initial = false) {
       window.YeongamMonthlyRain?.setCatalog?.(state.stations, state.reference);
     }
     syncAnalysisStations();
+    if (initialCalendarLink) {
+      const month = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(publicQuery.get("month") ?? "");
+      if (month) window.YeongamMonthlyRain?.showMonth?.(Number(month[1]), Number(month[2]));
+      initialCalendarLink = false;
+    }
     if (!published) renderUpdate(snapshot.update);
     renderReferenceUpdate(snapshot.referenceUpdate);
     if (updateRunning()) schedulePoll();
@@ -1406,7 +1447,7 @@ async function loadSnapshot(initial = false) {
     elements["request-status"].textContent = published
       ? "공개용 자료를 불러오지 못했습니다. 페이지를 새로고침해 주세요."
       : "저장된 관측자료를 불러오지 못했습니다. 로컬 서버와 SFM 저장소 상태를 확인한 뒤 페이지를 새로고침해 주세요.";
-    elements["station-count"].textContent = "관측소의 자료 상태를 확인할 수 없습니다.";
+    if (elements["station-count"]) elements["station-count"].textContent = "관측소의 자료 상태를 확인할 수 없습니다.";
     renderMap();
     renderTable("관측자료 조회 실패");
     renderSelected();
@@ -1417,7 +1458,7 @@ async function loadSnapshot(initial = false) {
 }
 
 for (const id of ["area-filter", "network-filter"]) {
-  elements[id].addEventListener("change", () => {
+  elements[id]?.addEventListener("change", () => {
     const area = elements["area-filter"].value;
     state.chartSource = area && area === state.reference?.area && hasReferenceData()
       && !elements["network-filter"].value ? "reference" : "station";
@@ -1450,7 +1491,8 @@ if (stationPicker) {
       && !event.target?.closest?.('a[href="#station-picker"]')) stationPicker.open = false;
   });
 }
-elements["chart-source"].addEventListener("change", event => {
+elements["detail-station-select"]?.addEventListener("change", event => select(event.target.value));
+elements["chart-source"]?.addEventListener("change", event => {
   state.chartSource = event.target.value;
   renderObservationView();
   updateMapSelection();
@@ -1461,9 +1503,9 @@ document.getElementById("selected-deokjin-default")?.addEventListener("click", (
   updateSelection();
   document.getElementById("selected-weather-link")?.focus();
 });
-elements["chart-resolution"].addEventListener("change", renderChart);
-elements["representative-details"].addEventListener("click", selectReference);
-elements["metric-select"].addEventListener("change", renderChart);
+elements["chart-resolution"]?.addEventListener("change", renderChart);
+elements["representative-details"]?.addEventListener("click", selectReference);
+elements["metric-select"]?.addEventListener("change", renderChart);
 const resizeObserver = new ResizeObserver(entries => {
   for (const entry of entries) {
     if (entry.target === elements["chart-container"]) renderChart();
@@ -1473,10 +1515,15 @@ const resizeObserver = new ResizeObserver(entries => {
     }
   }
 });
-resizeObserver.observe(elements["chart-container"]);
-resizeObserver.observe(elements["observation-map"]);
+for (const id of ["chart-container", "observation-map"]) if (elements[id]) resizeObserver.observe(elements[id]);
 setupVillageSearch();
 setupMapZoom();
 const viewerOnly = document.documentElement?.dataset?.portalMode === "viewer";
 if (viewerOnly) document.getElementById("portal-mode-label").textContent = "조회 전용";
-loadSnapshot(!viewerOnly && !published);
+let initialCalendarLink = publicPage === "main";
+const detailAnchors = new Set(["#weekly", "#daily", "#monthly-rain"]);
+if (publicPage === "main" && detailAnchors.has(window.location.hash)) {
+  window.location.replace(`./details.html${window.location.search}${window.location.hash}`);
+} else {
+  loadSnapshot(!viewerOnly && !published);
+}

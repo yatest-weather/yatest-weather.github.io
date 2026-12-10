@@ -6,7 +6,7 @@
   padding: clamp(.6rem, 2vw, 1.08rem);
 }
 
-.mr-toolbar, .mr-control, .mr-compare, .mr-month-nav, .mr-month-controls {
+.mr-toolbar, .mr-control, .mr-compare, .mr-month-nav, .mr-month-controls, .mr-calendar-source-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -57,6 +57,9 @@
   font-weight: 700;
 }
 .mr-month-step:not(:disabled):hover { background: #edf4f5; border-color: #507b85; }
+.mr-representative[aria-pressed="true"], .mr-representative[aria-pressed="true"]:not(:disabled):hover {
+  background: #216371; border-color: #1b5864; color: #fff;
+}
 .mr-month-step:disabled, .mr-month-link:disabled { cursor: default; color: #62717a; opacity: .66; }
 .mr-sources { min-height: 1.4rem; margin: .44rem 0 .7rem; color: var(--muted); font-size: .9rem; }
 .mr-sources a { margin-left: .65rem; font-weight: 700; }
@@ -119,6 +122,10 @@
 }
 .mr-weather-legend > li { display: flex; align-items: center; gap: .18rem; }
 .mr-weather-legend .mr-weather-symbol { width: 1.9rem; height: 1.5rem; }
+.mr-calendar-legend-row { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .7rem; }
+.mr-metric-key {
+  margin-inline-start: auto; font-size: .875rem; color: var(--muted); white-space: nowrap; font-weight: 700;
+}
 
 .mr-plot { width: 100%; min-width: 34rem; height: auto; display: block; }
 .mr-plot text { font: 14px "Malgun Gothic", "맑은 고딕", "Noto Sans KR", sans-serif; }
@@ -126,7 +133,7 @@
 .mr-gridline { stroke: #dce6ec; stroke-width: 1; }
 .mr-plot-month { cursor: pointer; }
 .mr-plot-hit { fill: transparent; }
-.mr-plot-month:hover .mr-plot-hit { fill: #dcecf2; }
+.mr-plot-month:hover .mr-plot-hit, .mr-plot a:focus-visible .mr-plot-hit { fill: #dcecf2; }
 .mr-bar-current { fill: #247380; }
 .mr-bar-prior { fill: #a4b3c5; }
 .mr-bar-in-progress { fill: #6b99a5; stroke: #366774; stroke-width: 1.45; stroke-dasharray: 3 2; }
@@ -144,6 +151,7 @@
 .mr-month-table td[data-status="missing"], .mr-month-table td[data-status="future"] { color: #62717a; }
 .mr-month-table td[data-status="partial"] { color: #77531b; }
 .mr-month-link { min-height: 2.18rem; border: 0; background: transparent; color: #1d5572; font-weight: 750; text-decoration: underline; text-underline-offset: .16em; }
+a.mr-month-link { display: inline-flex; align-items: center; }
 .mr-month-link:disabled { text-decoration: none; }
 .mr-note { margin: .42rem 0 .2rem; font-size: .85rem; color: var(--muted); }
 
