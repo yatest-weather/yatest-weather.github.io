@@ -3,24 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="영암군 무화과 관찰포 6곳의 공개 일별 기상 관측자료를 조회합니다.">
+  <meta name="description" content="영암군 덕진면과 무화과 관찰포 6곳의 공개 일별 기상 관측자료를 조회합니다.">
   <title>상세 관측 | 영암날씨 미기상정보시스템</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./station-picker.css">
-  <link rel="stylesheet" href="./monthly-rain.css?v=20261210090948031">
-  <link rel="stylesheet" href="./public-dashboard.css?v=20261210090948031">
-  <link rel="stylesheet" href="./fig-guide.css?v=20261210090948031">
-  <script src="./deokjin-original-data.js?v=20261210090948031" defer></script>
-  <script src="./map-data.js?v=20261210090948031" defer></script>
-  <script src="./ri-data.js?v=20261210090948031" defer></script>
-  <script src="./daily-strip.js?v=20261210090948031" defer></script>
-  <script src="./observation-archive.js?v=20261210090948031" defer></script>
-  <script src="./station-quality.js?v=20261210090948031" defer></script>
-  <script src="./published-data.js?v=20261210090948031" defer></script>
-  <script src="./monthly-rain.js?v=20261210090948031" defer></script>
-  <script src="./fig-guide.js?v=20261210090948031" defer></script>
-  <script src="./app.js?v=20261210090948031" defer></script>
+  <link rel="stylesheet" href="./monthly-rain.css?v=20261210091800304">
+  <link rel="stylesheet" href="./public-dashboard.css?v=20261210091800304">
+  <link rel="stylesheet" href="./fig-guide.css?v=20261210091800304">
+  <script src="./deokjin-original-data.js?v=20261210091800304" defer></script>
+  <script src="./map-data.js?v=20261210091800304" defer></script>
+  <script src="./ri-data.js?v=20261210091800304" defer></script>
+  <script src="./daily-strip.js?v=20261210091800304" defer></script>
+  <script src="./observation-archive.js?v=20261210091800304" defer></script>
+  <script src="./station-quality.js?v=20261210091800304" defer></script>
+  <script src="./published-data.js?v=20261210091800304" defer></script>
+  <script src="./monthly-rain.js?v=20261210091800304" defer></script>
+  <script src="./fig-guide.js?v=20261210091800304" defer></script>
+  <script src="./app.js?v=20261210091800304" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">본문 바로가기</a>
@@ -73,10 +73,10 @@
           </summary>
           <div class="station-picker-panel">
             <h3>읍·면별 관측지</h3>
-            <p class="section-caption">달력 기본은 덕진면, 월별 강수량 기본은 관찰포 전체입니다. 덕진면은 관찰포 평균에 포함되지 않습니다.</p>
+            <p class="section-caption">기본 관측지는 덕진면입니다. 덕진면과 무화과 관찰포를 함께 선택해 달력과 월별 강수량에서 지점 평균을 볼 수 있습니다.</p>
             <div class="station-picker-actions">
               <button id="station-picker-default" type="button">기본 보기</button>
-              <button id="station-picker-all" type="button">전체 관찰포</button>
+              <button id="station-picker-all" type="button">전체 관측지</button>
               <button id="station-picker-clear" type="button">모두 해제</button>
             </div>
             <div id="station-picker-list" class="station-picker-list" role="group" aria-label="분석에 사용할 관측지"></div>
@@ -122,7 +122,7 @@
       <section id="daily" class="section" aria-labelledby="daily-title">
         <div class="section-heading">
           <div>
-            <h2 id="daily-title">관찰포별 일별 집계</h2>
+            <h2 id="daily-title">관측지별 일별 집계</h2>
             <p id="table-date" class="section-caption">저장된 자료의 관측 기준일로 비교합니다.</p>
           </div>
         </div>
@@ -146,14 +146,14 @@
             </tbody>
           </table>
         </div>
-        <p class="data-note"><strong>0.0</strong>은 실제 관측값 0, <strong>—</strong>는 미집계입니다. 일 누적강수량과 누적일사량은 해당 항목의 유효 분자료가 1,440개일 때 표시합니다.</p>
-        <p class="data-note">기본 범위 검사만 적용한 시험 집계입니다. SFM에 저장한 개별 검열·보정은 반영하지 않습니다.</p>
+        <p class="data-note"><strong>0.0</strong>은 실제 관측값 0, <strong>—</strong>는 미집계입니다. 무화과 관찰포의 일 누적강수량과 누적일사량은 해당 항목의 유효 분자료가 1,440개일 때 표시합니다.</p>
+        <p class="data-note">무화과 관찰포는 기본 범위 검사만 적용하며 SFM에서 편집한 개별 검열·보정은 반영하지 않습니다. 덕진면은 농촌진흥청 일별 관측값을 별도 검열 없이 표시합니다.</p>
       </section>
 
       <section id="monthly-rain" class="section" aria-labelledby="monthly-rain-title">
         <div class="section-heading"><div>
           <h2 id="monthly-rain-title">월별 강수량</h2>
-          <p class="section-caption">관측지별 일강수량을 월 단위로 합산합니다. 여러 지점을 고르면 각 지점의 월 누적강수량을 평균합니다.</p>
+          <p class="section-caption">관측지별 일강수량을 월 단위로 합산합니다. 여러 지점을 고르면 덕진면을 포함해 선택한 지점의 월 누적강수량을 평균합니다. 관찰포 자료에만 기본 범위 검사를 적용합니다.</p>
         </div></div>
         <div id="monthly-rain-content"></div>
       </section>

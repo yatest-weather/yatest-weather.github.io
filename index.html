@@ -3,24 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="영암군 무화과 관찰포 6곳의 공개 일별 기상 관측자료를 조회합니다.">
+  <meta name="description" content="영암군 덕진면과 무화과 관찰포 6곳의 공개 일별 기상 관측자료를 조회합니다.">
   <title>영암날씨 미기상정보시스템</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./station-picker.css">
-  <link rel="stylesheet" href="./monthly-rain.css?v=20261210090948031">
-  <link rel="stylesheet" href="./public-dashboard.css?v=20261210090948031">
-  <link rel="stylesheet" href="./fig-guide.css?v=20261210090948031">
-  <script src="./deokjin-original-data.js?v=20261210090948031" defer></script>
-  <script src="./map-data.js?v=20261210090948031" defer></script>
-  <script src="./ri-data.js?v=20261210090948031" defer></script>
-  <script src="./daily-strip.js?v=20261210090948031" defer></script>
-  <script src="./observation-archive.js?v=20261210090948031" defer></script>
-  <script src="./station-quality.js?v=20261210090948031" defer></script>
-  <script src="./published-data.js?v=20261210090948031" defer></script>
-  <script src="./monthly-rain.js?v=20261210090948031" defer></script>
-  <script src="./fig-guide.js?v=20261210090948031" defer></script>
-  <script src="./app.js?v=20261210090948031" defer></script>
+  <link rel="stylesheet" href="./monthly-rain.css?v=20261210091800304">
+  <link rel="stylesheet" href="./public-dashboard.css?v=20261210091800304">
+  <link rel="stylesheet" href="./fig-guide.css?v=20261210091800304">
+  <script src="./deokjin-original-data.js?v=20261210091800304" defer></script>
+  <script src="./map-data.js?v=20261210091800304" defer></script>
+  <script src="./ri-data.js?v=20261210091800304" defer></script>
+  <script src="./daily-strip.js?v=20261210091800304" defer></script>
+  <script src="./observation-archive.js?v=20261210091800304" defer></script>
+  <script src="./station-quality.js?v=20261210091800304" defer></script>
+  <script src="./published-data.js?v=20261210091800304" defer></script>
+  <script src="./monthly-rain.js?v=20261210091800304" defer></script>
+  <script src="./fig-guide.js?v=20261210091800304" defer></script>
+  <script src="./app.js?v=20261210091800304" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">본문 바로가기</a>
@@ -85,10 +85,10 @@
                 </summary>
                 <div class="station-picker-panel">
                   <h3>읍·면별 관측지</h3>
-                  <p class="section-caption">달력 기본은 덕진면, 월별 강수량 기본은 관찰포 전체입니다. 덕진면은 관찰포 평균에 포함되지 않습니다.</p>
+                  <p class="section-caption">기본 관측지는 덕진면입니다. 덕진면과 무화과 관찰포를 함께 선택해 달력과 월별 강수량에서 지점 평균을 볼 수 있습니다.</p>
                   <div class="station-picker-actions">
                     <button id="station-picker-default" type="button">기본 보기</button>
-                    <button id="station-picker-all" type="button">전체 관찰포</button>
+                    <button id="station-picker-all" type="button">전체 관측지</button>
                     <button id="station-picker-clear" type="button">모두 해제</button>
                   </div>
                   <div id="station-picker-list" class="station-picker-list" role="group" aria-label="분석에 사용할 관측지"></div>
@@ -134,7 +134,7 @@
                 <span><span class="status-dot partial"></span>부분 수신</span>
                 <span><span class="status-dot missing"></span>자료 없음</span>
               </div>
-              <details class="quality-method"><summary>노란색 · 자료 점검 기준</summary><p class="data-note">기준일의 수신·필수값 누락 또는 분자료 이상치 후보입니다. 기온·습도의 허용 범위와 순간 급변, 강수의 음수·보호 상한을 점검합니다. 원자료를 바꾸거나 장비 고장으로 판정하지 않습니다.</p></details>
+              <details class="quality-method"><summary>노란색 · 관찰포 자료 점검 기준</summary><p class="data-note">무화과 관찰포의 기준일 수신·필수값 누락 또는 분자료 이상치 후보입니다. 기온·습도의 허용 범위와 순간 급변, 강수의 음수·보호 상한을 점검합니다. 이 기준을 덕진면 자료에 적용하거나 장비 고장으로 판정하지 않습니다.</p></details>
               <div id="map-source" class="map-source">법정리 대표 위치를 표시합니다. 실제 관측장비 위치와 다를 수 있습니다.</div>
             </figcaption>
           </figure>

@@ -37,11 +37,12 @@
     return `${day.getUTCMonth() + 1}/${day.getUTCDate()} (${weekdays[day.getUTCDay()]})`;
   }
 
-  function labeledValue(label, value, unit, className) {
+  function labeledValue(label, value, unit, className, raw) {
     const output = node("span", className);
+    const formatted = raw === undefined ? valueWithUnit(value, unit) : (number(value) ? `${raw} ${unit}` : raw ?? "—");
     output.append(
       node("span", "daily-strip-label", `${label} `),
-      node("span", "daily-strip-value", valueWithUnit(value, unit)),
+      node("span", "daily-strip-value", formatted),
     );
     return output;
   }
@@ -55,15 +56,16 @@
     card.append(dateElement);
 
     const temperature = node("div", "daily-strip-temperature");
+    const original = day.originalCells;
     if (number(day.temperatureMax) || number(day.temperatureMin)) {
       temperature.append(
-        labeledValue("최고", day.temperatureMax, "℃", "daily-strip-high"),
-        labeledValue("최저", day.temperatureMin, "℃", "daily-strip-low"),
+        labeledValue("최고", day.temperatureMax, "℃", "daily-strip-high", original?.[1]),
+        labeledValue("최저", day.temperatureMin, "℃", "daily-strip-low", original?.[2]),
       );
     } else {
-      temperature.append(labeledValue("평균", day.temperatureMean, "℃", "daily-strip-mean"));
+      temperature.append(labeledValue("평균", day.temperatureMean, "℃", "daily-strip-mean", original?.[0]));
     }
-    card.append(temperature, labeledValue("누적강수", day.rainTotal, "mm", "daily-strip-rain"));
+    card.append(temperature, labeledValue("누적강수", day.rainTotal, "mm", "daily-strip-rain", original?.[6]));
     if (statusLabels[siteStatus]) card.append(node("span", "daily-strip-status", statusLabels[siteStatus]));
     return card;
   }

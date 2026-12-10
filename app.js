@@ -149,20 +149,30 @@ function selectedStation() {
   return state.visible.find(site => site.id === state.selectedId);
 }
 
-function publicDeokjinDay() {
+function publicDeokjinDay(date = null) {
   const source = window.YeongamRdaOriginal;
   if (!published || source?.source !== "rda-daily-original" || !Array.isArray(source.rows)) return null;
-  const row = source.rows.at(-1);
+  const row = date ? source.rows.find(day => day.date === date) : source.rows.at(-1);
   return Array.isArray(row?.cells) && row.cells.length === 9 ? row : null;
 }
 
 function showingPublicDeokjin() {
-  return state.chartSource === null && document.getElementById("selected-deokjin-default")
-    ? publicDeokjinDay() : null;
+  return (state.chartSource === null || state.chartSource === "reference") && document.getElementById("selected-deokjin-default")
+    ? publicDeokjinDay(publicReference()?.referenceDate) : null;
 }
 
 function hasReferenceData() {
   return Boolean(state.reference?.referenceDate || state.reference?.hourlyDate);
+}
+
+function publicReference() {
+  return published && state.reference?.id === DEOKJIN_CALENDAR_ID && hasReferenceData() ? state.reference : null;
+}
+
+const rdaMetricIndex = {temperatureMean: 0, temperatureMax: 1, temperatureMin: 2, humidityMean: 3, rainTotal: 6, solarTotal: 7};
+function observedValue(row, key) {
+  if (row?.originalCells && Object.hasOwn(rdaMetricIndex, key)) return row.originalCells[rdaMetricIndex[key]] ?? "—";
+  return valueText(row?.[key]);
 }
 
 function analysisStationCatalog() {
@@ -175,8 +185,14 @@ function allFieldStationIds() {
   return new Set(state.stations.map(site => site.id));
 }
 
+function allPickerStationIds() {
+  const ids = allFieldStationIds();
+  if (publicReference()) ids.add(state.reference.id);
+  return ids;
+}
+
 function analysisStationSelection() {
-  return state.analysisStationIds ?? allFieldStationIds();
+  return state.analysisStationIds ?? (publicReference() ? new Set([state.reference.id]) : allFieldStationIds());
 }
 
 function pickerStationLabel(site) {
@@ -269,8 +285,8 @@ function renderStationPicker() {
   for (const [name, sites] of areas) appendPickerArea(list, name, sites, includedIds);
   if (!choices.length) list.append(textElement("span", "현재 필터에 해당하는 관측지가 없습니다.", "station-picker-hint"));
   selected.replaceChildren();
-  const all = state.stations.length > 0 && includedIds.size === state.stations.length
-    && state.stations.every(site => includedIds.has(site.id));
+  const allIds = allPickerStationIds();
+  const all = allIds.size > 0 && includedIds.size === allIds.size && [...allIds].every(id => includedIds.has(id));
   selected.hidden = all || !includedIds.size;
   for (const id of all ? [] : includedIds) {
     const site = catalog.get(id);
@@ -289,7 +305,7 @@ function renderStationPicker() {
     selected.append(chip);
   }
   const size = includedIds.size;
-  count.textContent = state.analysisStationIds === null ? "기본 보기" : all ? `전체 관찰포 ${size}곳` : `${size}곳 선택`;
+  count.textContent = state.analysisStationIds === null ? "기본 보기" : all ? `전체 ${publicReference() ? "관측지" : "관찰포"} ${size}곳` : `${size}곳 선택`;
   clear.disabled = size === 0;
   if (active?.pickerStation) focusPickerChoice("pickerStation", active.pickerStation);
   else if (active?.pickerArea) focusPickerChoice("pickerArea", active.pickerArea);
@@ -336,7 +352,7 @@ function renderObservationView() {
   if (source) {
     source.options[1].disabled = !hasReferenceData();
     source.value = reference ? "reference" : "station";
-    elements["chart-resolution-label"].hidden = !reference;
+    elements["chart-resolution-label"].hidden = !reference || (published && !state.reference?.hourlyDate);
   }
   if (reference && elements["chart-resolution"]) {
     const resolution = elements["chart-resolution"];
@@ -354,8 +370,11 @@ function renderObservationView() {
 function selectReference() {
   if (hasReferenceData()) {
     state.chartSource = "reference";
-    renderObservationView();
-    updateMapSelection();
+    if (publicReference()) updateSelection();
+    else {
+      renderObservationView();
+      updateMapSelection();
+    }
   }
 }
 
@@ -576,7 +595,8 @@ function fillFilters() {
   setOptions(elements["network-filter"], [...networks].filter(([id, name]) => id && name));
   const detailStation = elements["detail-station-select"];
   if (detailStation) {
-    detailStation.replaceChildren(...state.stations.map(site => new Option(pickerStationLabel(site), site.id)));
+    const sites = publicReference() ? [state.reference, ...state.stations] : state.stations;
+    detailStation.replaceChildren(...sites.map(site => new Option(pickerStationLabel(site), site.id)));
   }
 }
 
@@ -630,6 +650,10 @@ function applyFilters() {
 }
 
 function select(id) {
+  if (publicReference() && id === state.reference.id) {
+    selectReference();
+    return;
+  }
   if (!state.visible.some(site => site.id === id)) return;
   state.villageSelection = false;
   state.selectedId = id;
@@ -661,13 +685,13 @@ function updateMapSelection() {
 
 function updateSelection() {
   updateMapSelection();
-  const deokjin = showingPublicDeokjin();
+  const activeId = publicReference() && referenceActive() ? state.reference.id : state.selectedId;
   for (const row of elements["station-table-body"]?.querySelectorAll("[data-station]") ?? []) {
-    const active = !deokjin && row.dataset.station === state.selectedId;
+    const active = row.dataset.station === activeId;
     row.classList.toggle("selected", active);
     row.querySelector("button").setAttribute("aria-pressed", String(active));
   }
-  if (elements["detail-station-select"]) elements["detail-station-select"].value = state.selectedId ?? "";
+  if (elements["detail-station-select"]) elements["detail-station-select"].value = activeId ?? "";
   renderSelected();
   renderObservationView();
 }
@@ -889,7 +913,7 @@ function anomalyLabels(site) {
 }
 
 function publicDataQuality(site) {
-  if (!published || !site || !state.archiveDate) return null;
+  if (!published || !site || !state.archiveDate || site.id === DEOKJIN_CALENDAR_ID) return null;
   const {summary} = site;
   const reasons = [];
   if (statusOf(site) !== "complete") reasons.push("수신 누락");
@@ -906,7 +930,8 @@ function renderMap() {
   if (!svg) return;
   riHover.layer = null;
   riHover.code = null;
-  svg.replaceChildren(svgElement("title", {}, svg.getAttribute("aria-label") || "영암 지도"));
+  // Keep the SVG accessible through its aria-label, without a background hover tooltip.
+  svg.replaceChildren();
   elements["map-empty"].hidden = hasMapGeometry;
   if (elements["map-zoom-controls"]) {
     elements["map-zoom-controls"].hidden = !hasMapGeometry;
@@ -1081,7 +1106,12 @@ function renderTable(emptyMessage = "현재 조건에 해당하는 관측소가 
   const body = elements["station-table-body"];
   if (!body) return;
   body.replaceChildren();
-  if (!state.visible.length) {
+  const reference = publicReference();
+  const area = elements["area-filter"]?.value;
+  const network = elements["network-filter"]?.value;
+  const includeReference = reference && (!area || area === reference.area) && !network;
+  const displayed = includeReference ? [reference, ...state.visible] : state.visible;
+  if (!displayed.length) {
     const row = body.insertRow();
     const cell = row.insertCell();
     cell.colSpan = 8;
@@ -1090,7 +1120,7 @@ function renderTable(emptyMessage = "현재 조건에 해당하는 관측소가 
     return;
   }
   const fragment = document.createDocumentFragment();
-  for (const site of state.visible) {
+  for (const site of displayed) {
     const row = document.createElement("tr");
     row.dataset.station = site.id;
     const header = document.createElement("th");
@@ -1098,12 +1128,16 @@ function renderTable(emptyMessage = "현재 조건에 해당하는 관측소가 
     const button = textElement("button", site.name, "site-button");
     button.type = "button";
     button.setAttribute("aria-label", `${site.area} ${site.name} 관측소 선택`);
-    header.append(button, textElement("span", site.area, "table-area"));
+    const isReference = includeReference && site === reference;
+    header.append(button, textElement("span", isReference ? `${site.area} · 농진청` : site.area, "table-area"));
     row.append(header);
-    for (const metric of metrics) row.append(textElement("td", valueText(site.summary?.[metric.key])));
+    const original = isReference && state.archiveDate ? publicDeokjinDay(state.archiveDate) : null;
+    const matchedDay = isReference ? (original ? {originalCells: original.cells} : null) : site.summary;
+    for (const metric of metrics) row.append(textElement("td", observedValue(matchedDay, metric.key)));
     const statusCell = document.createElement("td");
     const status = document.createElement("span");
-    statusChip(status, site);
+    if (isReference) status.textContent = matchedDay ? "농진청 제공" : "자료 없음";
+    else statusChip(status, site);
     statusCell.append(status);
     row.append(statusCell);
     row.addEventListener("click", () => select(site.id));
@@ -1128,10 +1162,12 @@ function renderSelected() {
   const humidityLabel = humidity?.closest?.("div")?.querySelector("dt");
   if (returning) returning.hidden = Boolean(deokjin) || !publicDeokjinDay();
   if (detailsLink) {
+    const detailStation = deokjin && publicReference() ? state.reference.id : site?.id;
     const weeklyHref = publicPage === "main"
-      ? `./details.html${site ? `?station=${encodeURIComponent(site.id)}` : ""}#weekly` : "#weekly";
-    detailsLink.setAttribute("href", deokjin ? "#observation-calendar" : weeklyHref);
-    detailsLink.textContent = deokjin ? "한 달 달력 보기" : "날씨 자세히";
+      ? `./details.html${detailStation ? `?station=${encodeURIComponent(detailStation)}` : ""}#weekly` : "#weekly";
+    const defaultCalendarOnly = deokjin && !publicReference();
+    detailsLink.setAttribute("href", defaultCalendarOnly ? "#observation-calendar" : weeklyHref);
+    detailsLink.textContent = defaultCalendarOnly ? "한 달 달력 보기" : "날씨 자세히";
   }
   if (tempChange) tempChange.hidden = Boolean(deokjin);
   if (origin) origin.textContent = deokjin ? "날씨 · 농진청 실측" : "날씨 · 실측";
@@ -1260,7 +1296,8 @@ function renderChart() {
     : (reference ? "저장된 덕진면 관측자료가 없습니다."
       : emptyVillageMessage() ?? "관측지를 선택하면 일별 추이를 확인할 수 있습니다.");
   elements["chart-note"].textContent = reference
-    ? (hourly ? "저장된 실측값입니다. 누적량은 해당 시각까지의 당일 누적값이며, 자료가 없는 시간은 끊어 표시합니다."
+    ? (publicReference() ? "농촌진흥청 일별 관측값입니다. 값을 보정하거나 이상치를 제외하지 않으며, 미제공 값은 채우지 않습니다."
+      : hourly ? "저장된 실측값입니다. 누적량은 해당 시각까지의 당일 누적값이며, 자료가 없는 시간은 끊어 표시합니다."
       : "저장된 실측값입니다. 일부 일 평균습도는 시간별 관측 24건의 평균이며, 자료가 없는 날짜는 끊어 표시합니다.")
     : "자료가 없는 날짜는 그래프에서 끊어 표시합니다. 빈 원은 부분 수신 자료입니다.";
   elements["chart-empty"].hidden = Boolean(values.length);
@@ -1272,8 +1309,8 @@ function renderChart() {
     for (const day of days) {
       const value = day[metric.key];
       const item = textElement("div", "", `chart-value ${finite(value) ? statusOf(day) : "missing"}`);
-      item.setAttribute("aria-label", `${dateLabel(day.date)} ${valueText(value)} ${finite(value) ? metric.unit : "미집계"}`);
-      item.append(textElement("small", dateLabel(day.date)), textElement("strong", valueText(value)));
+      item.setAttribute("aria-label", `${dateLabel(day.date)} ${observedValue(day, metric.key)} ${finite(value) ? metric.unit : "미집계"}`);
+      item.append(textElement("small", dateLabel(day.date)), textElement("strong", observedValue(day, metric.key)));
       valuesContainer.append(item);
     }
   }
@@ -1289,7 +1326,7 @@ function renderChart() {
   const low = Math.min(...values);
   const high = Math.max(...values);
   const padding = Math.max((high - low) * .1, .08);
-  const lower = metric.nonnegative ? 0 : low - padding;
+  const lower = metric.nonnegative && !(reference && publicReference() && low < 0) ? 0 : low - padding;
   const upper = Math.max(lower + .1, high + padding);
   const step = niceStep(upper - lower);
   const minTick = Math.floor(lower / step) * step;
@@ -1327,7 +1364,7 @@ function renderChart() {
       cx: x(index), cy: y(value), r: hourly ? 3.8 : 5, class: `chart-point ${statusOf(day)}`,
     });
     const derived = metric.key === "humidityMean" && day.humiditySource === "hourly-24h" ? " · 시간별 24건 평균" : "";
-    point.append(svgElement("title", {}, `${dateLabel(day.date)} · ${valueText(value)} ${metric.unit}${derived} · ${statusNames[statusOf(day)]}`));
+    point.append(svgElement("title", {}, `${dateLabel(day.date)} · ${observedValue(day, metric.key)} ${metric.unit}${derived} · ${statusNames[statusOf(day)]}`));
     points.push(point);
   }
   svg.append(svgElement("path", {d: path.trim(), class: "chart-line"}), ...points);
@@ -1408,10 +1445,10 @@ async function loadSnapshot(initial = false) {
       const catalog = analysisStationCatalog();
       if (publicPage && !state.selectedId && catalog.has(publicQuery.get("station"))) {
         state.selectedId = publicQuery.get("station");
-        state.chartSource = "station";
+        state.chartSource = state.selectedId === publicReference()?.id ? "reference" : "station";
       }
       if (publicPage === "main" && state.analysisStationIds === null) {
-        const requested = (publicQuery.get("stations") ?? "").slice(0, 29).split(",").filter(id => catalog.has(id));
+        const requested = (publicQuery.get("stations") ?? "").slice(0, 80).split(",").filter(id => catalog.has(id));
         if (requested.length) state.analysisStationIds = new Set(requested);
       }
       if (state.analysisStationIds !== null) {
@@ -1466,7 +1503,7 @@ for (const id of ["area-filter", "network-filter"]) {
   });
 }
 elements["station-picker-all"]?.addEventListener("click", () => {
-  state.analysisStationIds = allFieldStationIds();
+  state.analysisStationIds = allPickerStationIds();
   updateAnalysisSelection();
 });
 elements["station-picker-default"]?.addEventListener("click", () => {
