@@ -38,10 +38,10 @@ html[data-portal-mode="published"] .masthead nav { flex-wrap: wrap; gap: .2rem c
 .quality-method { font-size: .875rem; color: var(--muted); }
 .quality-method summary { cursor: pointer; }
 html[data-public-page] .masthead-inner {
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   column-gap: clamp(.5rem, 2vw, 1.5rem);
 }
-html[data-public-page] .masthead nav { grid-column: 2; justify-self: center; justify-content: center; }
+html[data-public-page] .masthead nav { grid-column: 2; justify-self: stretch; justify-content: flex-start; min-width: 0; }
 html[data-public-page] .masthead nav a[aria-current="page"] {
   color: var(--green); text-decoration: underline; text-underline-offset: .35em;
 }
