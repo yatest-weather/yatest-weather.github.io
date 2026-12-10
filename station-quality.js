@@ -1,0 +1,1 @@
+window.YeongamStationQuality = {"referenceDate":"2026-12-07","stations":{"Y01":{"temperature":0,"humidity":0,"rain":0},"Y02":{"temperature":0,"humidity":0,"rain":0},"Y03":{"temperature":0,"humidity":0,"rain":0},"Y04":{"temperature":0,"humidity":0,"rain":0},"Y05":{"temperature":0,"humidity":0,"rain":0},"Y06":{"temperature":0,"humidity":0,"rain":0}}};

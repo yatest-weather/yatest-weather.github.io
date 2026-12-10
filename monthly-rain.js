@@ -175,7 +175,7 @@
 
   function headingText(ids) {
     if (!ids.length) return "지도에서 관측지를 선택하세요.";
-    if (originalLatest && ids[0] === RDA_ID) return "덕진면 원본 · 농촌진흥청";
+    if (originalLatest && ids[0] === RDA_ID) return "덕진면 · 농촌진흥청";
     if (ids.join() === "11,12,13,14,15,16") return "전체 관찰포 6곳 평균";
     const names = ids.map(stationName).join(", ");
     return ids.length === 1 ? names : `선택 ${ids.length}개 지점 평균 · ${names}`;
@@ -207,10 +207,10 @@
       });
       host.replaceChildren(dom("span", "", headingText(ids)), link);
       if (host === calendarNames && originalLatest && ids[0] !== RDA_ID) {
-        const useOriginal = dom("button", "mr-month-step", "덕진면 원본 보기");
-        useOriginal.type = "button";
-        useOriginal.addEventListener("click", () => showMonth(state.calendarYear, state.month, [RDA_ID]));
-        host.append(useOriginal);
+        const useDeokjin = dom("button", "mr-month-step", "덕진면 보기");
+        useDeokjin.type = "button";
+        useDeokjin.addEventListener("click", () => showMonth(state.calendarYear, state.month, [RDA_ID]));
+        host.append(useDeokjin);
       }
     });
     previous.disabled = state.calendarYear === MIN_YEAR && state.month === 1;
@@ -434,10 +434,7 @@
     });
     const note = dom("p", "mr-note", "해 아이콘은 강수량이 0 mm인 날의 표시이며, 실제 하늘 상태를 뜻하지 않습니다. 자료가 없으면 아이콘을 표시하지 않습니다.");
     if (state.calendar.original) {
-      const sourceLink = dom("a", "", "덕진면 원본표 보기");
-      sourceLink.href = "#deokjin-original";
-      const source = dom("p", "mr-calendar-coverage");
-      source.append(dom("span", "", "기온 ℃ · 강수 mm · 농촌진흥청 일별 관측값 그대로 · "), sourceLink);
+      const source = dom("p", "mr-calendar-coverage", "기온 ℃ · 강수 mm · 출처: 농촌진흥청");
       calendarBody.replaceChildren(source, view(table, "요일별 덕진면 관측 달력"), legend, note);
       return;
     }

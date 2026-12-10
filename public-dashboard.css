@@ -1,11 +1,15 @@
 .public-overview > .section-heading { justify-content: flex-start; align-items: flex-start; gap: 0; }
 html[data-portal-mode="published"] .masthead nav { flex-wrap: wrap; gap: .2rem clamp(.65rem, 1.45vw, 1.35rem); }
-.public-overview .filters { align-items: flex-start; }
+#overview.public-overview .public-map-filters {
+  flex: 1 1 auto; width: 100%; min-width: 0; align-items: center; gap: .45rem .75rem;
+}
+.public-map-filters .map-reception { margin-inline-end: auto; }
+.public-map-filters .station-network-control { display: contents; }
+.public-map-filters .station-picker { flex: 0 0 auto; }
 .public-overview .map-layout { grid-template-columns: minmax(0, 1.8fr) minmax(18rem, 1fr); }
 .public-overview .side-stack { min-width: 0; }
 .site-day-heading { font-size: 1.12rem; color: var(--navy); }
 .public-weather-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
-.map-area-filter { display: flex; flex-direction: column; align-items: flex-start; gap: .35rem; }
 .map-reception { position: relative; }
 .map-reception summary {
   list-style: none; display: inline-flex; gap: .3rem; align-items: center;
@@ -15,7 +19,8 @@ html[data-portal-mode="published"] .masthead nav { flex-wrap: wrap; gap: .2rem c
 .map-reception summary::-webkit-details-marker { display: none; }
 .map-reception p {
   position: absolute; z-index: 8; inset: calc(100% + .28rem) auto auto 0;
-  min-width: max-content; padding: .45rem .65rem; border: 1px solid var(--line); border-radius: .42rem;
+  width: max-content; max-width: min(29rem, calc(100vw - 2.5rem));
+  padding: .45rem .65rem; border: 1px solid var(--line); border-radius: .42rem;
   background: white; box-shadow: 0 .25rem .7rem #172d421f; color: var(--navy); font-size: .875rem;
 }
 .public-overview .map-stage .ri-search {
@@ -40,4 +45,7 @@ html[data-portal-mode="published"] .masthead nav { flex-wrap: wrap; gap: .2rem c
   .public-overview .map-stage .map-svg { height: clamp(14rem, 68vw, 25rem); margin-top: 3.5rem; }
   .public-overview .map-stage .ri-search-row { gap: .3rem; }
   .public-overview .map-stage .ri-search-row button { padding-inline: .5rem; }
+}
+@media (max-width: 34rem) {
+  .public-map-filters .map-reception { flex: 1 0 100%; margin-inline-end: 0; }
 }

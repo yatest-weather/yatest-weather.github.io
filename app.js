@@ -598,7 +598,10 @@ function applyFilters() {
     : "현재 조건에 해당하는 관측소가 없습니다.";
   const reception = document.getElementById("station-reception-count");
   if (reception) {
-    const details = `수신 불량 ${partial + missing}건 · 부분 수신 ${partial}곳 · 미수신 ${missing}곳`;
+    const evidence = currentQualityEvidence();
+    const flagged = state.visible.filter(site => anomalyLabels(site).length > 0).length;
+    const anomalies = evidence ? `이상치 후보 ${flagged}곳` : "분자료 이상치 미점검";
+    const details = `수신 불량 ${partial + missing}건 · 부분 수신 ${partial}곳 · 미수신 ${missing}곳 · ${anomalies}`;
     reception.textContent = `${complete}곳`;
     document.getElementById("station-reception-summary").setAttribute("title", details);
     document.getElementById("station-reception-detail").textContent = details;
@@ -852,11 +855,29 @@ function renderMapContext(svg, scale, detailed) {
   svg.append(layer);
 }
 
+function currentQualityEvidence() {
+  const evidence = window.YeongamStationQuality;
+  return published && state.archiveDate && evidence?.referenceDate === state.archiveDate ? evidence.stations : null;
+}
+
+function anomalyLabels(site) {
+  const counts = currentQualityEvidence()?.[site.id];
+  return [["temperature", "기온"], ["humidity", "습도"], ["rain", "강수"]]
+    .filter(([key]) => Number.isSafeInteger(counts?.[key]) && counts[key] > 0)
+    .map(([key, label]) => `${label} ${countFormat.format(counts[key])}건`);
+}
+
 function publicDataQuality(site) {
   if (!published || !site || !state.archiveDate) return null;
   const {summary} = site;
-  return statusOf(site) !== "complete" || ["temperatureMean", "temperatureMin", "temperatureMax", "rainTotal"].some(key => !finite(summary?.[key]))
-    ? "warning" : null;
+  const reasons = [];
+  if (statusOf(site) !== "complete") reasons.push("수신 누락");
+  if (["temperatureMean", "temperatureMin", "temperatureMax", "rainTotal"].some(key => !finite(summary?.[key]))) {
+    reasons.push("기온·강수 필수값 누락");
+  }
+  const anomalies = anomalyLabels(site);
+  if (anomalies.length) reasons.push(`이상치 후보 (${anomalies.join(", ")})`);
+  return reasons.length ? reasons.join(" · ") : null;
 }
 
 function renderMap() {
@@ -913,18 +934,18 @@ function renderMap() {
     if (!finite(point?.x) || !finite(point?.y)) continue;
     const display = placeMarker(point, placed, separation, radius, minX, minY, width, height);
     placed.push(display);
+    const quality = publicDataQuality(site);
     const marker = svgElement("g", {
       class: `map-marker ${statusOf(site)}`,
       "data-station": site.id,
       role: "button",
       tabindex: 0,
-      "aria-label": `${site.area} ${site.name}, ${statusNames[statusOf(site)]}`,
+      "aria-label": `${site.area} ${site.name}, ${statusNames[statusOf(site)]}${quality ? `, ${quality}` : ""}`,
     });
-    const quality = publicDataQuality(site);
-    if (quality) marker.setAttribute("data-quality", quality);
+    if (quality) marker.setAttribute("data-quality", "warning");
     const village = villagesByCode.get(String(site.riCode)) ?? villages.find(entry => stationForVillage(entry)?.id === site.id);
     if (village) marker.setAttribute("data-ri-code", village.code);
-    marker.append(svgElement("title", {}, `${site.area} ${site.name} · ${statusNames[statusOf(site)]}${quality ? " · 자료 점검 후보" : ""}`));
+    marker.append(svgElement("title", {}, `${site.area} ${site.name} · ${statusNames[statusOf(site)]}${quality ? ` · ${quality}` : ""}`));
     if (display.x !== point.x || display.y !== point.y) {
       marker.append(svgElement("line", {
         x1: point.x, y1: point.y, x2: display.x, y2: display.y, class: "marker-leader",
@@ -1084,11 +1105,11 @@ function renderSelected() {
   const humidityLabel = humidity?.closest?.("div")?.querySelector("dt");
   if (returning) returning.hidden = Boolean(deokjin) || !publicDeokjinDay();
   if (detailsLink) {
-    detailsLink.setAttribute("href", deokjin ? "#deokjin-original" : "#weekly");
-    detailsLink.textContent = deokjin ? "덕진면 원본표 보기" : "날씨 자세히";
+    detailsLink.setAttribute("href", deokjin ? "#observation-calendar" : "#weekly");
+    detailsLink.textContent = deokjin ? "한 달 달력 보기" : "날씨 자세히";
   }
   if (tempChange) tempChange.hidden = Boolean(deokjin);
-  if (origin) origin.textContent = deokjin ? "날씨 · 농진청 일별 원본" : "날씨 · 실측";
+  if (origin) origin.textContent = deokjin ? "날씨 · 농진청 실측" : "날씨 · 실측";
   if (humidityUnit) humidityUnit.hidden = Boolean(deokjin && !deokjin.cells[3]);
   if (humidityLabel) humidityLabel.textContent = deokjin ? "습도" : "평균습도";
   if (deokjin) {
@@ -1114,7 +1135,11 @@ function renderSelected() {
     address.hidden = !site?.publicAddress;
     address.textContent = site?.publicAddress ?? "";
   }
-  if (quality) quality.hidden = !publicDataQuality(site);
+  if (quality) {
+    const reason = publicDataQuality(site);
+    quality.hidden = !reason;
+    quality.textContent = reason ? `자료 점검 후보: ${reason} · 센서 고장 판정이 아닙니다.` : "";
+  }
   window.renderFigGuide?.(site, state.archiveDate);
   elements["selected-temp"].textContent = valueText(site?.summary?.temperatureMean);
   renderDelta(elements["selected-delta"], site?.summary?.temperatureDelta);

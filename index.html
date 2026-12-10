@@ -8,20 +8,19 @@
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./station-picker.css">
-  <link rel="stylesheet" href="./monthly-rain.css?v=20261209080619024">
-  <link rel="stylesheet" href="./public-dashboard.css?v=20261209080619024">
-  <link rel="stylesheet" href="./fig-guide.css?v=20261209080619024">
-  <link rel="stylesheet" href="./deokjin-original.css?v=20261209080619024">
-  <script src="./deokjin-original-data.js?v=20261209080619024" defer></script>
-  <script src="./deokjin-original.js?v=20261209080619024" defer></script>
-  <script src="./map-data.js?v=20261209080619024" defer></script>
-  <script src="./ri-data.js?v=20261209080619024" defer></script>
-  <script src="./daily-strip.js?v=20261209080619024" defer></script>
-  <script src="./observation-archive.js?v=20261209080619024" defer></script>
-  <script src="./published-data.js?v=20261209080619024" defer></script>
-  <script src="./monthly-rain.js?v=20261209080619024" defer></script>
-  <script src="./fig-guide.js?v=20261209080619024" defer></script>
-  <script src="./app.js?v=20261209080619024" defer></script>
+  <link rel="stylesheet" href="./monthly-rain.css?v=20261210064442647">
+  <link rel="stylesheet" href="./public-dashboard.css?v=20261210064442647">
+  <link rel="stylesheet" href="./fig-guide.css?v=20261210064442647">
+  <script src="./deokjin-original-data.js?v=20261210064442647" defer></script>
+  <script src="./map-data.js?v=20261210064442647" defer></script>
+  <script src="./ri-data.js?v=20261210064442647" defer></script>
+  <script src="./daily-strip.js?v=20261210064442647" defer></script>
+  <script src="./observation-archive.js?v=20261210064442647" defer></script>
+  <script src="./station-quality.js?v=20261210064442647" defer></script>
+  <script src="./published-data.js?v=20261210064442647" defer></script>
+  <script src="./monthly-rain.js?v=20261210064442647" defer></script>
+  <script src="./fig-guide.js?v=20261210064442647" defer></script>
+  <script src="./app.js?v=20261210064442647" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">본문 바로가기</a>
@@ -46,7 +45,6 @@
           <a href="#daily-strip">관측자료</a>
           <a href="#monthly-rain">강수 분석</a>
           <a href="#fig-guide">농사 도우미</a>
-          <a href="#deokjin-original">덕진면 원본</a>
         </nav>
         <dl class="masthead-meta" aria-label="관측자료 기준 시각">
           <div><dt>관측 기준일</dt><dd id="reference-date">—</dd></div>
@@ -71,13 +69,11 @@
             <h2 id="map-title" class="visually-hidden">영암 지도</h2>
             <p id="station-count" class="visually-hidden">관측지를 선택하면 해당 지점의 관측값을 확인할 수 있습니다.</p>
           </div>
-          <div class="filters">
-            <div class="map-area-filter">
+          <div class="filters public-map-filters">
+            <details class="map-reception"><summary id="station-reception-summary">수신 완료 <span id="station-reception-count">—</span></summary><p id="station-reception-detail">수신 상태를 확인하는 중입니다.</p></details>
             <label>읍·면
               <span class="select-wrap"><select id="area-filter"><option value="">전체</option></select></span>
             </label>
-              <details class="map-reception"><summary id="station-reception-summary">수신 완료 <span id="station-reception-count">—</span></summary><p id="station-reception-detail">수신 상태를 확인하는 중입니다.</p></details>
-            </div>
             <div class="station-network-control">
               <label>관찰포 관측망
                 <span class="select-wrap"><select id="network-filter"><option value="">전체</option></select></span>
@@ -93,7 +89,7 @@
                 </summary>
                 <div class="station-picker-panel">
                   <h3>읍·면별 관측지</h3>
-                  <p class="section-caption">달력 기본은 덕진면 원본, 월별 강수량 기본은 관찰포 전체입니다. 덕진면은 관찰포 평균에 포함되지 않습니다.</p>
+                  <p class="section-caption">달력 기본은 덕진면, 월별 강수량 기본은 관찰포 전체입니다. 덕진면은 관찰포 평균에 포함되지 않습니다.</p>
                   <div class="station-picker-actions">
                     <button id="station-picker-default" type="button">기본 보기</button>
                     <button id="station-picker-all" type="button">전체 관찰포</button>
@@ -142,7 +138,7 @@
                 <span><span class="status-dot partial"></span>부분 수신</span>
                 <span><span class="status-dot missing"></span>자료 없음</span>
               </div>
-              <details class="quality-method"><summary>장비 상태 기준(초안)</summary><p class="data-note">노란색: 기준일 미수신·부분 수신 또는 기온·강수 필수값 누락으로 점검이 필요한 지점입니다. 붉은색은 현장 확인 후 수리 요청용으로만 쓰며 현재 자동 적용하지 않습니다.</p></details>
+              <details class="quality-method"><summary>노란색 · 자료 점검 기준</summary><p class="data-note">기준일의 수신·필수값 누락 또는 분자료 이상치 후보입니다. 기온·습도의 허용 범위와 순간 급변, 강수의 음수·보호 상한을 점검합니다. 원자료를 바꾸거나 장비 고장으로 판정하지 않습니다.</p></details>
               <div id="map-source" class="map-source">법정리 대표 위치를 표시합니다. 실제 관측장비 위치와 다를 수 있습니다.</div>
             </figcaption>
           </figure>
@@ -360,42 +356,13 @@
         <div id="monthly-rain-content"></div>
       </section>
 
-      <section id="deokjin-original" class="section" aria-labelledby="deokjin-original-title">
-        <div class="section-heading"><div>
-          <h2 id="deokjin-original-title">덕진면 농업기상 원본</h2>
-          <p class="section-caption">농진청이 제공한 일별 관측값입니다. 수치·소수 자릿수를 그대로 표시하며, 관찰포 평균과 집계에는 포함하지 않습니다.</p>
-        </div></div>
-        <div class="deokjin-original-card">
-          <div id="deokjin-original-data" hidden>
-            <div class="deokjin-original-filter">
-              <label>관측월 <select id="deokjin-original-month"></select></label>
-              <span id="deokjin-original-range" class="data-note"></span>
-            </div>
-            <div class="table-wrap" tabindex="0" role="region" aria-label="덕진면 일별 관측 원본표">
-              <table>
-                <caption class="visually-hidden">덕진면 농진청 일별 관측 원본값</caption>
-                <thead><tr><th scope="col">날짜</th><th scope="col">평균기온 (℃)</th><th scope="col">최고기온 (℃)</th><th scope="col">최저기온 (℃)</th><th scope="col">습도 (%)</th><th scope="col">풍향</th><th scope="col">풍속 (m/s)</th><th scope="col">강수량 (mm)</th><th scope="col">일사량 (MJ/㎡)</th><th scope="col">일조시간 (hr:mm)</th></tr></thead>
-                <tbody id="deokjin-original-rows"></tbody>
-              </table>
-            </div>
-            <p class="data-note">공란과 결측 표시는 원본을 따릅니다. 저장본에서 제공하지 않은 항목은 공란으로 둡니다.</p>
-          </div>
-          <p id="deokjin-original-direct">다른 기간은 공식 화면에서 <strong>전남광주통합특별시 → 영암군 덕진면</strong>을 선택한 뒤 <strong>조회 → 일 별</strong>로 확인하세요.</p>
-          <div class="deokjin-original-actions">
-            <button id="deokjin-original-open" type="button" aria-expanded="false" aria-controls="deokjin-original-frame" hidden>농진청 원본 화면 열기</button>
-            <a href="https://weather.rda.go.kr/analysis/inquiry.do" target="_blank" rel="noopener noreferrer">농업날씨365에서 직접 열기</a>
-          </div>
-          <p class="data-note">출처: 농촌진흥청 국립농업과학원 · 농업날씨365 기간별조회 · 비상업적 공개 조회.</p>
-          <iframe id="deokjin-original-frame" title="농촌진흥청 농업날씨365 공식 기간별조회 화면" sandbox="allow-scripts allow-forms allow-same-origin" referrerpolicy="no-referrer" hidden></iframe>
-        </div>
-      </section>
     </div>
   </main>
 
   <footer class="footer">
     <div class="shell footer-inner">
       <strong>영암군 농업기술센터</strong>
-      <span>출처: 영암군 무화과 관찰포 일별 집계 · 한국 표준시(KST)</span>
+      <span>출처: 영암군 무화과 관찰포 일별 집계 · 덕진면: 농촌진흥청 국립농업과학원 · 한국 표준시(KST)</span>
     </div>
   </footer>
 </body>
