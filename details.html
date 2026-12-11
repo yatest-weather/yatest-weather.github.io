@@ -8,19 +8,19 @@
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./station-picker.css">
-  <link rel="stylesheet" href="./monthly-rain.css?v=20261211013911255">
-  <link rel="stylesheet" href="./public-dashboard.css?v=20261211013911255">
-  <link rel="stylesheet" href="./fig-guide.css?v=20261211013911255">
-  <script src="./deokjin-original-data.js?v=20261211013911255" defer></script>
-  <script src="./map-data.js?v=20261211013911255" defer></script>
-  <script src="./ri-data.js?v=20261211013911255" defer></script>
-  <script src="./daily-strip.js?v=20261211013911255" defer></script>
-  <script src="./observation-archive.js?v=20261211013911255" defer></script>
-  <script src="./station-quality.js?v=20261211013911255" defer></script>
-  <script src="./published-data.js?v=20261211013911255" defer></script>
-  <script src="./monthly-rain.js?v=20261211013911255" defer></script>
-  <script src="./fig-guide.js?v=20261211013911255" defer></script>
-  <script src="./app.js?v=20261211013911255" defer></script>
+  <link rel="stylesheet" href="./monthly-rain.css?v=20261211022311279">
+  <link rel="stylesheet" href="./public-dashboard.css?v=20261211022311279">
+  <link rel="stylesheet" href="./fig-guide.css?v=20261211022311279">
+  <script src="./deokjin-original-data.js?v=20261211022311279" defer></script>
+  <script src="./map-data.js?v=20261211022311279" defer></script>
+  <script src="./ri-data.js?v=20261211022311279" defer></script>
+  <script src="./daily-strip.js?v=20261211022311279" defer></script>
+  <script src="./observation-archive.js?v=20261211022311279" defer></script>
+  <script src="./station-quality.js?v=20261211022311279" defer></script>
+  <script src="./published-data.js?v=20261211022311279" defer></script>
+  <script src="./monthly-rain.js?v=20261211022311279" defer></script>
+  <script src="./fig-guide.js?v=20261211022311279" defer></script>
+  <script src="./app.js?v=20261211022311279" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">본문 바로가기</a>
@@ -86,6 +86,34 @@
         </details>
         <a id="selected-sites-calendar" class="calendar-jump" href="./#observation-calendar">선택한 관측지 달력 보기</a>
       </div>
+      <section id="day-detail" class="section" aria-labelledby="day-detail-title" tabindex="-1" hidden>
+        <div class="section-heading">
+          <div>
+            <h2 id="day-detail-title">날짜별 관측 상세</h2>
+            <p id="day-detail-context" class="section-caption" role="status"></p>
+          </div>
+          <a id="day-detail-back" class="calendar-jump" href="./#observation-calendar">달력으로 돌아가기</a>
+        </div>
+        <p id="day-detail-empty" class="request-status" role="status" hidden>이 날짜에 표시할 관측자료가 없습니다.</p>
+        <div id="day-detail-table" class="table-wrap" role="region" aria-labelledby="day-detail-title" tabindex="0" hidden>
+          <table>
+            <caption class="visually-hidden">선택한 날짜의 관측지별 관측값</caption>
+            <thead>
+              <tr>
+                <th scope="col">관측지</th>
+                <th scope="col">평균기온 <span>℃</span></th>
+                <th scope="col">최고기온 <span>℃</span></th>
+                <th scope="col">최저기온 <span>℃</span></th>
+                <th scope="col">평균습도 <span>%</span></th>
+                <th scope="col">일강수량 <span>mm</span></th>
+                <th scope="col">일사량 <span>MJ/㎡</span></th>
+                <th scope="col">자료 상태</th>
+              </tr>
+            </thead>
+            <tbody id="day-detail-body"></tbody>
+          </table>
+        </div>
+      </section>
 
       <section id="weekly" class="section" aria-labelledby="weekly-title">
         <div class="section-heading">

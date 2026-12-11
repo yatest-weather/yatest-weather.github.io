@@ -45,6 +45,7 @@ const elements = Object.fromEntries([
   "station-picker", "station-picker-trigger", "station-picker-list", "station-picker-selected", "station-picker-all",
   "station-picker-clear", "station-picker-count", "station-picker-default", "station-picker-apply",
   "detail-station-select",
+  "day-detail", "day-detail-title", "day-detail-context", "day-detail-empty", "day-detail-table", "day-detail-body", "day-detail-back",
 ].map(id => [id, document.getElementById(id)]));
 const numberFormat = new Intl.NumberFormat("ko-KR", {
   minimumFractionDigits: 1,
@@ -203,6 +204,48 @@ function pickerStationSelection() {
 
 function pickerStationLabel(site) {
   return [site.area, site.name].filter(Boolean).join(" ") || String(site.id);
+}
+
+function requestedCalendarStations() {
+  const value = publicQuery?.get("stations") ?? "";
+  return value && value.length <= 256 ? [...new Set(value.split(","))] : [];
+}
+
+function renderPublicDayDetail() {
+  const section = elements["day-detail"];
+  if (publicPage !== "details" || !section || !publicQuery.has("date")) return;
+
+  const catalog = analysisStationCatalog();
+  const ids = requestedCalendarStations();
+  const day = ids.length && ids.every(id => catalog.has(id))
+    ? window.YeongamPages.lookupDay?.(ids, publicQuery.get("date")) : null;
+  section.hidden = false;
+  if (!day) {
+    elements["day-detail-empty"].textContent = "날짜 또는 관측지를 확인할 수 없습니다. 달력에서 날짜를 다시 선택해 주세요.";
+    elements["day-detail-empty"].hidden = false;
+  } else {
+    const scope = day.stations.map(({id}) => pickerStationLabel(catalog.get(id)));
+    elements["day-detail-title"].textContent = `${fullDate(day.date)} 관측 상세`;
+    elements["day-detail-context"].textContent = scope.length === 1
+      ? scope[0] : `선택 관측지 ${scope.length}곳 · 평균은 모든 선택 지점에 값이 있는 항목만 표시합니다.`;
+    const back = new URLSearchParams({month: day.date.slice(0, 7), stations: ids.join(",")});
+    elements["day-detail-back"].href = `./?${back}#observation-calendar`;
+
+    const tableRow = (name, summary, average = false) => {
+      const row = textElement("tr", "", average ? "day-detail-average" : undefined);
+      const label = textElement("th", name);
+      label.setAttribute("scope", "row");
+      row.append(label);
+      for (const metric of metrics) row.append(textElement("td", observedValue(summary, metric.key) || "—"));
+      row.append(textElement("td", average ? "지점별 값의 평균" : statusNames[statusOf(summary)]));
+      return row;
+    };
+    const rows = day.stations.map(({summary}, index) => tableRow(scope[index], summary));
+    if (day.average) rows.push(tableRow("선택 지점 평균", day.average, true));
+    elements["day-detail-body"].replaceChildren(...rows);
+    elements["day-detail-table"].hidden = false;
+  }
+  if (window.location.hash === "#day-detail") section.scrollIntoView?.();
 }
 
 function syncAnalysisStations({clearCalendarOverride = false} = {}) {
@@ -1472,7 +1515,7 @@ async function loadSnapshot(initial = false) {
         state.chartSource = state.selectedId === publicReference()?.id ? "reference" : "station";
       }
       if (publicPage === "main" && state.analysisStationIds === null) {
-        const requested = (publicQuery.get("stations") ?? "").slice(0, 80).split(",").filter(id => catalog.has(id));
+        const requested = requestedCalendarStations().filter(id => catalog.has(id));
         if (requested.length) state.analysisStationIds = new Set(requested);
       }
       if (state.analysisStationIds !== null) {
@@ -1483,6 +1526,7 @@ async function loadSnapshot(initial = false) {
       window.YeongamMonthlyRain?.setCatalog?.(state.stations, state.reference);
     }
     syncAnalysisStations();
+    renderPublicDayDetail();
     if (initialCalendarLink) {
       const month = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(publicQuery.get("month") ?? "");
       if (month) window.YeongamMonthlyRain?.showMonth?.(Number(month[1]), Number(month[2]));

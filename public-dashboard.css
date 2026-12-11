@@ -56,6 +56,11 @@ html[data-public-page="main"] #observation-calendar-title {
 }
 .public-detail-tools { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .65rem; margin-bottom: 1rem; }
 .public-detail-tools > label { color: var(--navy); font-size: .9375rem; font-weight: 700; }
+#day-detail-table { max-width: 100%; }
+#day-detail-table table { min-width: 45rem; }
+#day-detail-table .day-detail-average > * {
+  border-top: 2px solid #b7d3c4; background: #e9f5ee; color: #174f40; font-weight: 750;
+}
 html[data-public-page] #station-picker-apply {
   justify-content: center; min-width: 3.25rem; margin-inline-start: auto;
   border-color: var(--green); background: var(--green); color: #fff; font-weight: 800;

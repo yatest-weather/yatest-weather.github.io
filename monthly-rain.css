@@ -96,6 +96,14 @@
 .mr-calendar .mr-outside .mr-date { color: #667782; font-weight: 620; }
 .mr-calendar .mr-day[data-state="missing"] .mr-date, .mr-calendar .mr-day[data-state="future"] .mr-date { color: #62717a; }
 .mr-date { display: block; font-weight: 800; color: var(--navy); font-size: .875rem; line-height: 1.2; }
+.mr-calendar .mr-day-linked { position: relative; }
+.mr-calendar .mr-day-linked:hover, .mr-calendar .mr-day-linked:focus-within {
+  background: #e5f1f5;
+  border-color: #769aa5;
+}
+.mr-day-link .mr-date { text-decoration: underline; text-underline-offset: .14em; }
+.mr-day-link::after { content: ""; position: absolute; inset: 0; border-radius: .35rem; }
+.mr-day-link:focus-visible::after { outline: 2px solid #216371; outline-offset: -2px; }
 .mr-day-snapshot { display: flex; gap: .28rem; align-items: center; min-height: 2.38rem; }
 .mr-weather-symbol { display: block; width: 2.95rem; height: 2.27rem; flex: none; pointer-events: none; }
 .mr-cloud-shape { fill: #8a959d; stroke: #657781; stroke-linejoin: round; stroke-width: .75; }

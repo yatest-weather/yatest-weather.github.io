@@ -93,6 +93,17 @@
       return [id, dates];
     }));
 
+    function lookupDay(requested, date) {
+      if (!dateKey(date) || !Array.isArray(requested)) return null;
+      const stationIds = [...new Set(requested)];
+      if (!stationIds.length || stationIds.some(id => !archiveByStation.has(id))) return null;
+      const records = stationIds.map(id => archiveByStation.get(id).get(date) ?? null);
+      const combined = records.length > 1 && records.every(Boolean)
+        ? summarizeDay({date, elapsed: true, records}, false) : null;
+      const average = combined && fields.some(field => Number.isFinite(combined[field])) ? combined : null;
+      return {date, stations: stationIds.map((id, index) => ({id, summary: records[index]})), average};
+    }
+
     function monthly(requested, year, month) {
       if (!Number.isInteger(year) || year < 1900 || year > 9998 ||
           (month != null && (!Number.isInteger(month) || month < 1 || month > 12))) {
@@ -129,7 +140,7 @@
       return {year, stationIds, expectedStations: stationIds.length, months, days, series};
     }
 
-    return {snapshot: deokjin ? {...snapshot, referenceStation: deokjin.station} : snapshot, monthly};
+    return {snapshot: deokjin ? {...snapshot, referenceStation: deokjin.station} : snapshot, monthly, lookupDay};
   }
 
   function average(records, field) {

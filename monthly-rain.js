@@ -395,19 +395,40 @@
     }
   }
 
+  function dayDetailHref(date, row) {
+    if (!publicCalendar || !["complete", "partial"].includes(row?.status)) return "";
+    const ids = calendarStationIds();
+    const hasReading = row.originalCells
+      ? [0, 1, 2, 6].some(index => numberFromOriginal(row.originalCells[index]) !== null)
+      : [row.temperatureMean, row.temperatureMax, row.temperatureMin].some(finite) || hasCalendarRain(row.rainTotal);
+    return ids.length && hasReading
+      ? `./details.html?date=${date}&stations=${ids.map(encodeURIComponent).join(",")}#day-detail`
+      : "";
+  }
+
   function calendarDay(tableCell, day, row) {
     const future = row?.status === "future";
     tableCell.dataset.state = row?.status || "missing";
     const date = dom("time", "mr-date", String(day));
     date.dateTime = `${state.calendarYear}-${String(state.month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-    tableCell.append(date);
+    const detailHref = dayDetailHref(date.dateTime, row);
+    if (detailHref) {
+      tableCell.classList.add("mr-day-linked");
+      const link = dom("a", "mr-day-link");
+      link.href = detailHref;
+      link.setAttribute("aria-label", `${state.calendarYear}년 ${state.month}월 ${day}일 상세 관측 보기`);
+      link.append(date);
+      tableCell.append(link);
+    } else {
+      tableCell.append(date);
+    }
     if (future || !row || row.status === "missing") {
       const pending = date.dateTime === today ? "집계 전" : publicArchive && date.dateTime < today ? "공개 전" : "미도래";
       tableCell.append(dom("span", "mr-day-status", future ? pending : "자료 없음"));
       return;
     }
     const raw = row.originalCells;
-    const kind = weatherKind(raw ? rainFromOriginal(raw[6]) : row.rainTotal);
+    const kind = weatherKind(raw ? numberFromOriginal(raw[6]) : row.rainTotal);
     const snapshot = dom("div", "mr-day-snapshot");
     if (kind) snapshot.append(weatherIcon(kind));
     const temperature = dom("div", "mr-day-temp");
@@ -508,7 +529,7 @@
     return value;
   }
 
-  function rainFromOriginal(raw) {
+  function numberFromOriginal(raw) {
     // Interpret supplied numeric text only for statistics and icons, never rewrite the original cell.
     if (typeof raw !== "string" || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw.trim())) return null;
     const numeric = Number(raw);
@@ -519,7 +540,7 @@
     return {original: true, days: Array.from({length: monthLength(year, month)}, (_, index) => {
       const date = `${year}-${String(month).padStart(2, "0")}-${String(index + 1).padStart(2, "0")}`;
       const originalCells = originalRows.get(date);
-      return {date, originalCells, rainTotal: rainFromOriginal(originalCells?.[6]),
+      return {date, originalCells, rainTotal: numberFromOriginal(originalCells?.[6]),
         status: originalCells ? "complete" : date > originalLatest ? "future" : "missing"};
     })};
   }
