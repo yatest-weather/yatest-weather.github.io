@@ -672,7 +672,7 @@
       const selected = Array.isArray(ids) ? normalizeStations(ids) : [];
       showMonth(year, month, selected.length ? selected : null);
     },
-    setStations(ids, defaultId, latestIsoDate, {calendarIds, calendarLatestIsoDate = latestIsoDate} = {}) {
+    setStations(ids, defaultId, latestIsoDate, {calendarIds, calendarLatestIsoDate = latestIsoDate, clearCalendarOverride = false} = {}) {
       const requested = Array.isArray(ids) && ids.length ? ids : [defaultId];
       const annualIds = normalizeStations(requested);
       const hasCalendarIds = Array.isArray(calendarIds);
@@ -682,10 +682,10 @@
       const dailyLatest = isDeokjinOnly(dailyIds) && originalLatest ? originalLatest : normalizeLatest(calendarLatestIsoDate);
       const annualScopeChanged = state.ids.join() !== annualIds.join();
       const calendarScopeChanged = state.calendarIds.join() !== dailyIds.join();
-      const discardOverride = state.calendarOverride !== null && (annualScopeChanged || calendarScopeChanged);
+      const discardOverride = state.calendarOverride !== null && (clearCalendarOverride || annualScopeChanged || calendarScopeChanged);
       const reloadAnnual = annualScopeChanged || state.latest !== latest;
       const reloadCalendar = calendarScopeChanged || state.calendarLatest !== dailyLatest;
-      if (!reloadAnnual && !reloadCalendar) return;
+      if (!reloadAnnual && !reloadCalendar && !discardOverride) return;
       state.ids = annualIds;
       state.latest = latest;
       state.calendarIds = dailyIds;

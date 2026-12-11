@@ -8,19 +8,19 @@
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./station-picker.css">
-  <link rel="stylesheet" href="./monthly-rain.css?v=20261210092227843">
-  <link rel="stylesheet" href="./public-dashboard.css?v=20261210092227843">
-  <link rel="stylesheet" href="./fig-guide.css?v=20261210092227843">
-  <script src="./deokjin-original-data.js?v=20261210092227843" defer></script>
-  <script src="./map-data.js?v=20261210092227843" defer></script>
-  <script src="./ri-data.js?v=20261210092227843" defer></script>
-  <script src="./daily-strip.js?v=20261210092227843" defer></script>
-  <script src="./observation-archive.js?v=20261210092227843" defer></script>
-  <script src="./station-quality.js?v=20261210092227843" defer></script>
-  <script src="./published-data.js?v=20261210092227843" defer></script>
-  <script src="./monthly-rain.js?v=20261210092227843" defer></script>
-  <script src="./fig-guide.js?v=20261210092227843" defer></script>
-  <script src="./app.js?v=20261210092227843" defer></script>
+  <link rel="stylesheet" href="./monthly-rain.css?v=20261211013911255">
+  <link rel="stylesheet" href="./public-dashboard.css?v=20261211013911255">
+  <link rel="stylesheet" href="./fig-guide.css?v=20261211013911255">
+  <script src="./deokjin-original-data.js?v=20261211013911255" defer></script>
+  <script src="./map-data.js?v=20261211013911255" defer></script>
+  <script src="./ri-data.js?v=20261211013911255" defer></script>
+  <script src="./daily-strip.js?v=20261211013911255" defer></script>
+  <script src="./observation-archive.js?v=20261211013911255" defer></script>
+  <script src="./station-quality.js?v=20261211013911255" defer></script>
+  <script src="./published-data.js?v=20261211013911255" defer></script>
+  <script src="./monthly-rain.js?v=20261211013911255" defer></script>
+  <script src="./fig-guide.js?v=20261211013911255" defer></script>
+  <script src="./app.js?v=20261211013911255" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">본문 바로가기</a>
@@ -73,11 +73,12 @@
           </summary>
           <div class="station-picker-panel">
             <h3>읍·면별 관측지</h3>
-            <p class="section-caption">기본 관측지는 덕진면입니다. 덕진면과 무화과 관찰포를 함께 선택해 달력과 월별 강수량에서 지점 평균을 볼 수 있습니다.</p>
+            <p class="section-caption">기본 관측지는 덕진면입니다. 덕진면과 무화과 관찰포를 함께 선택할 수 있습니다. 적용을 누르면 달력과 월별 강수량에 반영됩니다.</p>
             <div class="station-picker-actions">
               <button id="station-picker-default" type="button">기본 보기</button>
               <button id="station-picker-all" type="button">전체 관측지</button>
               <button id="station-picker-clear" type="button">모두 해제</button>
+              <button id="station-picker-apply" type="button">적용</button>
             </div>
             <div id="station-picker-list" class="station-picker-list" role="group" aria-label="분석에 사용할 관측지"></div>
             <div id="station-picker-selected" class="station-picker-selected" role="group" aria-label="선택된 관측지"></div>

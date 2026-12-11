@@ -43,7 +43,7 @@ const elements = Object.fromEntries([
   "representative-delta", "representative-details", "representative-source", "representative-update", "reference-legend",
   "ri-form", "ri-query", "ri-results", "ri-status", "ri-clear",
   "station-picker", "station-picker-trigger", "station-picker-list", "station-picker-selected", "station-picker-all",
-  "station-picker-clear", "station-picker-count", "station-picker-default",
+  "station-picker-clear", "station-picker-count", "station-picker-default", "station-picker-apply",
   "detail-station-select",
 ].map(id => [id, document.getElementById(id)]));
 const numberFormat = new Intl.NumberFormat("ko-KR", {
@@ -81,6 +81,8 @@ const state = {
   villageSelection: false,
   // null uses separate view defaults; an empty Set explicitly clears both views.
   analysisStationIds: null,
+  // undefined means the picker is showing the applied selection, not a draft.
+  draftStationIds: undefined,
   archiveDate: null,
 };
 const map = window.YEONGAM_MAP;
@@ -191,15 +193,19 @@ function allPickerStationIds() {
   return ids;
 }
 
-function analysisStationSelection() {
-  return state.analysisStationIds ?? (publicReference() ? new Set([state.reference.id]) : allFieldStationIds());
+function analysisStationSelection(selection = state.analysisStationIds) {
+  return selection ?? (publicReference() ? new Set([state.reference.id]) : allFieldStationIds());
+}
+
+function pickerStationSelection() {
+  return analysisStationSelection(state.draftStationIds);
 }
 
 function pickerStationLabel(site) {
   return [site.area, site.name].filter(Boolean).join(" ") || String(site.id);
 }
 
-function syncAnalysisStations() {
+function syncAnalysisStations({clearCalendarOverride = false} = {}) {
   const ids = [...analysisStationSelection()];
   const referenceId = state.reference?.id ?? DEOKJIN_CALENDAR_ID;
   const dates = [
@@ -212,6 +218,7 @@ function syncAnalysisStations() {
   window.YeongamMonthlyRain?.setStations?.(ids, null, latest, {
     calendarIds: defaultView ? [referenceId] : ids,
     calendarLatestIsoDate: defaultView ? original?.date ?? state.reference?.referenceDate ?? null : latest,
+    clearCalendarOverride,
   });
   const selectedSitesCalendar = document.getElementById("selected-sites-calendar");
   if (selectedSitesCalendar) {
@@ -269,7 +276,7 @@ function renderStationPicker() {
   picker.hidden = false;
   const active = document.activeElement?.dataset;
   const catalog = analysisStationCatalog();
-  const includedIds = analysisStationSelection();
+  const includedIds = pickerStationSelection();
   const area = elements["area-filter"]?.value;
   const network = elements["network-filter"]?.value;
   const choices = [...catalog.values()].filter(site => (!area || site.area === area)
@@ -304,27 +311,43 @@ function renderStationPicker() {
     selected.append(chip);
   }
   const size = includedIds.size;
-  count.textContent = state.analysisStationIds === null ? "기본 보기" : all ? `전체 ${publicReference() ? "관측지" : "관찰포"} ${size}곳` : `${size}곳 선택`;
+  const pending = state.draftStationIds !== undefined;
+  const selection = pending ? state.draftStationIds : state.analysisStationIds;
+  const label = selection === null ? "기본 보기" : all ? `전체 ${publicReference() ? "관측지" : "관찰포"} ${size}곳` : `${size}곳 선택`;
+  count.textContent = pending ? `${label} · 미적용` : label;
   clear.disabled = size === 0;
   if (active?.pickerStation) focusPickerChoice("pickerStation", active.pickerStation);
   else if (active?.pickerArea) focusPickerChoice("pickerArea", active.pickerArea);
 }
 
-function updateAnalysisSelection() {
+function updateAnalysisSelection(options) {
   renderStationPicker();
   updateMapSelection();
-  syncAnalysisStations();
+  syncAnalysisStations(options);
 }
 
-function changeAnalysisStations(ids, selected) {
+function selectionWithChanges(current, ids, selected) {
   const catalog = analysisStationCatalog();
-  const selection = new Set(analysisStationSelection());
+  const selection = new Set(current);
   for (const id of ids) {
     if (selected && catalog.has(id)) selection.add(id);
     else selection.delete(id);
   }
-  state.analysisStationIds = selection;
-  updateAnalysisSelection();
+  return selection;
+}
+
+function setPickerSelection(selection) {
+  if (elements["station-picker-apply"]) {
+    state.draftStationIds = selection;
+    renderStationPicker();
+  } else {
+    state.analysisStationIds = selection;
+    updateAnalysisSelection();
+  }
+}
+
+function changeAnalysisStations(ids, selected) {
+  setPickerSelection(selectionWithChanges(pickerStationSelection(), ids, selected));
 }
 
 function togglePinAnalysisStation(id) {
@@ -334,7 +357,9 @@ function togglePinAnalysisStation(id) {
     updateAnalysisSelection();
     return;
   }
-  changeAnalysisStations([id], !state.analysisStationIds.has(id));
+  const current = analysisStationSelection();
+  state.analysisStationIds = selectionWithChanges(current, [id], !current.has(id));
+  updateAnalysisSelection();
 }
 
 function referenceActive() {
@@ -1502,20 +1527,35 @@ for (const id of ["area-filter", "network-filter"]) {
   });
 }
 elements["station-picker-all"]?.addEventListener("click", () => {
-  state.analysisStationIds = allPickerStationIds();
-  updateAnalysisSelection();
+  setPickerSelection(allPickerStationIds());
 });
 elements["station-picker-default"]?.addEventListener("click", () => {
-  state.analysisStationIds = null;
-  updateAnalysisSelection();
+  setPickerSelection(null);
 });
 elements["station-picker-clear"]?.addEventListener("click", () => {
-  state.analysisStationIds = new Set();
-  updateAnalysisSelection();
+  setPickerSelection(new Set());
   elements["station-picker-all"]?.focus();
 });
 const stationPicker = elements["station-picker"];
 if (stationPicker) {
+  stationPicker.addEventListener("toggle", () => {
+    if (!stationPicker.open && state.draftStationIds !== undefined) {
+      state.draftStationIds = undefined;
+      renderStationPicker();
+    }
+  });
+  elements["station-picker-apply"]?.addEventListener("click", () => {
+    if (state.draftStationIds !== undefined) state.analysisStationIds = state.draftStationIds;
+    state.draftStationIds = undefined;
+    updateAnalysisSelection({clearCalendarOverride: true});
+    stationPicker.open = false;
+    const resultId = publicPage === "details" ? "monthly-rain" : "observation-calendar";
+    const section = document.getElementById(resultId);
+    const heading = document.getElementById(`${resultId}-title`);
+    heading?.setAttribute("tabindex", "-1");
+    heading?.focus?.({preventScroll: true});
+    section?.scrollIntoView?.({block: "start"});
+  });
   stationPicker.addEventListener("keydown", event => {
     if (event.key !== "Escape" || !stationPicker.open) return;
     event.preventDefault();

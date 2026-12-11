@@ -56,6 +56,12 @@ html[data-public-page="main"] #observation-calendar-title {
 }
 .public-detail-tools { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .65rem; margin-bottom: 1rem; }
 .public-detail-tools > label { color: var(--navy); font-size: .9375rem; font-weight: 700; }
+html[data-public-page] #station-picker-apply {
+  justify-content: center; min-width: 3.25rem; margin-inline-start: auto;
+  border-color: var(--green); background: var(--green); color: #fff; font-weight: 800;
+}
+html[data-public-page] #station-picker-apply:not(:disabled):hover { background: #0e5141; border-color: #0e5141; }
+html[data-public-page] #station-picker-apply:disabled { opacity: 1; background: #d6e7e0; border-color: #a4bfb4; color: #4b6259; }
 @media (max-width: 49rem) {
   .public-overview .map-layout { grid-template-columns: minmax(0, 1fr); }
 }
