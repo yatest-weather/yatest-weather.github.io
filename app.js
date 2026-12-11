@@ -244,7 +244,6 @@ function appendPickerArea(list, area, sites, includedIds) {
     choice.check.dataset.pickerStation = site.id;
     choice.check.setAttribute("aria-label", pickerStationLabel(site));
     choice.check.addEventListener("change", () => changeAnalysisStations([site.id], choice.check.checked));
-    if (site === state.reference) choice.label.append(textElement("span", "농진청", "station-picker-origin"));
     choices.append(choice.label);
   }
   const block = textElement("div", "", "station-picker-area");
@@ -1129,7 +1128,7 @@ function renderTable(emptyMessage = "현재 조건에 해당하는 관측소가 
     button.type = "button";
     button.setAttribute("aria-label", `${site.area} ${site.name} 관측소 선택`);
     const isReference = includeReference && site === reference;
-    header.append(button, textElement("span", isReference ? `${site.area} · 농진청` : site.area, "table-area"));
+    header.append(button, textElement("span", site.area, "table-area"));
     row.append(header);
     const original = isReference && state.archiveDate ? publicDeokjinDay(state.archiveDate) : null;
     const matchedDay = isReference ? (original ? {originalCells: original.cells} : null) : site.summary;
