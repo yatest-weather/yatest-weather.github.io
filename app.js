@@ -46,6 +46,7 @@ const elements = Object.fromEntries([
   "station-picker-clear", "station-picker-count", "station-picker-default", "station-picker-apply",
   "detail-station-select",
   "day-detail", "day-detail-title", "day-detail-context", "day-detail-empty", "day-detail-table", "day-detail-body", "day-detail-back",
+  "selected-station-default-save", "selected-station-default-status",
 ].map(id => [id, document.getElementById(id)]));
 const numberFormat = new Intl.NumberFormat("ko-KR", {
   minimumFractionDigits: 1,
@@ -63,6 +64,7 @@ const timeFormat = new Intl.DateTimeFormat("ko-KR", {
 });
 const SVG = "http://www.w3.org/2000/svg";
 const DEOKJIN_CALENDAR_ID = "rda-526821A001";
+const DEFAULT_STATION_KEY = "yeongam.weather.defaultStationId.v1";
 const published = document.documentElement?.dataset?.portalMode === "published";
 const publicPage = published ? document.documentElement.dataset.publicPage : "";
 const publicQuery = publicPage ? new URLSearchParams(window.location.search) : null;
@@ -209,6 +211,30 @@ function pickerStationLabel(site) {
 function requestedCalendarStations() {
   const value = publicQuery?.get("stations") ?? "";
   return value && value.length <= 256 ? [...new Set(value.split(","))] : [];
+}
+
+function storedDefaultStation() {
+  if (!publicPage) return null;
+  try {
+    const id = window.localStorage?.getItem(DEFAULT_STATION_KEY);
+    return analysisStationCatalog().has(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveSelectedDefaultStation() {
+  const site = showingPublicDeokjin() ? publicReference() : selectedStation();
+  const message = elements["selected-station-default-status"];
+  if (!site || !message) return;
+  try {
+    if (!window.localStorage) throw new Error("Preferences unavailable");
+    window.localStorage.setItem(DEFAULT_STATION_KEY, site.id);
+    message.textContent = `${pickerStationLabel(site)}을(를) 기본 지역으로 저장했어요.`;
+  } catch {
+    message.textContent = "이 브라우저에서는 기본 지역을 저장할 수 없습니다.";
+  }
+  message.hidden = false;
 }
 
 function renderPublicDayDetail() {
@@ -1218,6 +1244,9 @@ function renderSelected() {
   const emptyMessage = emptyVillageMessage();
   if (!elements["selected-title"]) return;
   const deokjin = showingPublicDeokjin();
+  if (elements["selected-station-default-save"]) {
+    elements["selected-station-default-save"].hidden = !(deokjin ? publicReference() : site);
+  }
   const returning = document.getElementById("selected-deokjin-default");
   const detailsLink = document.getElementById("selected-weather-link");
   const tempChange = document.getElementById("selected-temperature-change");
@@ -1510,13 +1539,19 @@ async function loadSnapshot(initial = false) {
       state.stations = snapshot.stations;
       state.stationSignature = stationSignature;
       const catalog = analysisStationCatalog();
-      if (publicPage && !state.selectedId && catalog.has(publicQuery.get("station"))) {
-        state.selectedId = publicQuery.get("station");
-        state.chartSource = state.selectedId === publicReference()?.id ? "reference" : "station";
-      }
-      if (publicPage === "main" && state.analysisStationIds === null) {
+      if (publicPage && !state.selectedId) {
         const requested = requestedCalendarStations().filter(id => catalog.has(id));
-        if (requested.length) state.analysisStationIds = new Set(requested);
+        const explicit = publicQuery.get("station");
+        const saved = !requested.length && !publicQuery.has("date") ? storedDefaultStation() : null;
+        const initial = catalog.has(explicit) ? explicit : saved;
+        if (initial) {
+          state.selectedId = initial;
+          state.chartSource = initial === publicReference()?.id ? "reference" : "station";
+        }
+        if (state.analysisStationIds === null) {
+          if (publicPage === "main" && requested.length) state.analysisStationIds = new Set(requested);
+          else if (saved && !catalog.has(explicit)) state.analysisStationIds = new Set([saved]);
+        }
       }
       if (state.analysisStationIds !== null) {
         state.analysisStationIds = new Set([...state.analysisStationIds].filter(id => catalog.has(id)));
@@ -1612,6 +1647,7 @@ if (stationPicker) {
   });
 }
 elements["detail-station-select"]?.addEventListener("change", event => select(event.target.value));
+elements["selected-station-default-save"]?.addEventListener("click", saveSelectedDefaultStation);
 elements["chart-source"]?.addEventListener("change", event => {
   state.chartSource = event.target.value;
   renderObservationView();
