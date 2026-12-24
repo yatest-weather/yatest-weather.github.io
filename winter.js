@@ -11,7 +11,7 @@
     min: ["최저기온", "Min"],
     frost: ["영하 지속시간", "BelowZeroMinutes"],
   };
-  const STATUS = {"not-installed": "설치 전", "installation-day": "설치일 제외", partial: "부분 자료", missing: "자료 없음"};
+  const STATUS = {partial: "부분 자료", missing: "자료 없음"};
   const fmt = new Intl.NumberFormat("ko-KR", {minimumFractionDigits: 1, maximumFractionDigits: 1});
   const whole = new Intl.NumberFormat("ko-KR");
   const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
@@ -83,7 +83,7 @@
           const a = row?.[`outdoor${suffix}`], b = row?.[`inside${suffix}`];
           const f = row?.outdoorBelowZeroMinutes, g = row?.insideBelowZeroMinutes;
           if (row?.status !== "complete" || ![a, b, f, g, row?.pairedMinutes].every(Number.isFinite)) {
-            statuses.add(row?.status ?? "missing");
+            statuses.add(row?.status === "partial" ? STATUS.partial : STATUS.missing);
             continue;
           }
           out.push(metric === "frost" ? a / 60 : a);
@@ -101,7 +101,7 @@
         const outdoor = avg(out), interior = avg(inside);
         rows.push({date, outdoor, interior, delta: out.length ? interior - outdoor : null,
           outFrost: avg(outFrost), inFrost: avg(inFrost), count: out.length,
-          missing: [...statuses].map(status => STATUS[status] ?? STATUS.missing).join(" · ")});
+          missing: [...statuses].join(" · ")});
       }
     }
     const times = [...stats.values()];
@@ -174,7 +174,8 @@
   if (data?.source !== "sta-winter-paired" || !Number.isFinite(stamp(data.startDate))
       || !Number.isFinite(stamp(data.referenceDate)) || data.startDate > data.referenceDate
       || !Array.isArray(data.stations) || !data.stations.length || !data.dailyByStation || !data.hourlyByStation) {
-    text("reference", "비교 자료를 아직 불러오지 못했습니다.");
+    text("error", "비교 자료를 아직 불러오지 못했습니다.");
+    el("error").hidden = false;
     for (const control of el("controls").elements) control.disabled = true;
     svg.append(svgElement("text", {x: 450, y: 160, "text-anchor": "middle", class: "winter-chart-missing"}, "표시할 비교 자료가 없습니다."));
     return;
@@ -186,7 +187,6 @@
   for (const input of [inputStart, inputEnd]) { input.min = data.startDate; input.max = data.referenceDate; }
   inputStart.value = initial.start;
   inputEnd.value = initial.end;
-  text("reference", `${longDate(data.referenceDate)}까지 게시된 관측자료 · 결측 또는 부직포 설치 전 자료는 비교에서 제외합니다.`);
   const referenceDate = document.getElementById("reference-date");
   if (referenceDate) referenceDate.textContent = longDate(data.referenceDate);
   const snapshotTime = document.getElementById("snapshot-time");
@@ -287,7 +287,7 @@
     text("period-title", `${longDate(start)} ~ ${longDate(end)} · ${label}`);
     text("coverage", `비교 가능 관측지 ${summary.comparable}/${selected.length}곳 · 전체 ${ids.length}곳`);
     text("out-metric-label", `외기 ${label}`);
-    text("in-metric-label", `부직포 내 ${label}`);
+    text("in-metric-label", `부직포 센서 ${label}`);
     text("delta-label", metric === "frost" ? "영하 지속시간 차이" : "외기 대비 온도차");
     text("out-stat", quantity(summary.outdoor, unit));
     text("in-stat", quantity(summary.interior, unit));
@@ -299,7 +299,7 @@
     text("table-title", resolution === "hour" ? "시간별 비교표" : "날짜별 비교표");
     text("date-col", resolution === "hour" ? "날짜·시간" : "날짜");
     text("out-col", `외기 (${unit})`);
-    text("in-col", `부직포 내 (${unit})`);
+    text("in-col", `부직포 센서 (${unit})`);
     text("delta-col", `차이 (${unit})`);
     el("freeze-legend").hidden = metric === "frost";
     el("save").disabled = !selected.length;
@@ -331,7 +331,7 @@
     state.layout = {width, height, left, right, top, bottom, x, y};
     svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
     const fragment = document.createDocumentFragment();
-    fragment.append(svgElement("title", {id: "winter-svg-title"}, `외기와 부직포 내부 ${METRICS[state.metric][0]} 비교`));
+    fragment.append(svgElement("title", {id: "winter-svg-title"}, `외기와 부직포 센서 ${METRICS[state.metric][0]} 비교`));
     const line = (x1, y1, x2, y2, className) => svgElement("line", {x1, y1, x2, y2, class: className});
     const label = (x, y, content, anchor = "start") => svgElement("text", {x, y, "text-anchor": anchor, class: "winter-chart-axis"}, content);
     fragment.append(label(5, 12, frost ? "시간" : "℃"));
@@ -416,7 +416,7 @@
     marker?.replaceChildren(...points);
     const unit = state.metric === "frost" ? "시간" : "℃";
     const details = row.count
-      ? `외기 ${quantity(row.outdoor, unit)} · 내부 ${quantity(row.interior, unit)} · 차이 ${quantity(row.delta, unit, true)} · ${row.count}/${state.selected.length}곳`
+      ? `외기 ${quantity(row.outdoor, unit)} · 부직포 센서 ${quantity(row.interior, unit)} · 차이 ${quantity(row.delta, unit, true)} · ${row.count}/${state.selected.length}곳`
       : (state.selected.length ? row.missing || "비교 자료 없음" : "선택 관측지 없음");
     const message = `${longDate(row.date)} · ${details}`;
     if (el("point").textContent !== message) text("point", message);
