@@ -18,8 +18,11 @@ concurrency:
 jobs:
   publish:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     timeout-minutes: 9
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v6
         with:
@@ -31,7 +34,7 @@ jobs:
         run: |
           set -euo pipefail
           cd .github/weather
-          python3 -I kma_forecast.py --grids forecast-grids.json --output "$RUNNER_TEMP/forecast.json"
+          python -I kma_forecast.py --grids forecast-grids.json --output "$RUNNER_TEMP/forecast.json"
       - name: Publish only the normalized forecast, independently of Pages observations
         env:
           GH_TOKEN: ${{ github.token }}
@@ -48,7 +51,7 @@ jobs:
             if [ "$(git ls-files)" != "forecast.json" ]; then
               echo "Unexpected forecast branch files"; exit 1
             fi
-            python3 -I -c 'import json,sys; old,new=(json.load(open(f))["issuedAt"] for f in ("forecast.json","../forecast.json"));sys.exit(1 if new < old else 0)'
+            python -I -c 'import json,sys; old,new=(json.load(open(f,encoding="utf8"))["issuedAt"] for f in ("forecast.json","../forecast.json"));sys.exit(1 if new < old else 0)'
             if cmp -s forecast.json ../forecast.json; then echo "Same forecast"; exit 0; fi
           else
             status=$?
