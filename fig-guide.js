@@ -135,6 +135,7 @@
       const label = document.createElement("span");
       label.textContent = dayLabel(date);
       const mark = document.createElement("span");
+      mark.className = "farm-rain-icon";
       mark.textContent = icon;
       mark.setAttribute("aria-hidden","true");
       const description = document.createElement("span");
@@ -145,7 +146,15 @@
       item.addEventListener("keydown", event => {
         if (event.key === "Escape") item.blur();
       });
-      item.append(label, mark, description);
+      item.append(label, mark);
+      if (amount > 0) {
+        const total = document.createElement("span");
+        total.className = "farm-rain-amount";
+        total.setAttribute("aria-hidden","true");
+        total.textContent = rainText(amount);
+        item.append(total);
+      }
+      item.append(description);
       return item;
     }));
     card.hidden = false;
