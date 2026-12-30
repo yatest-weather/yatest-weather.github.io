@@ -71,6 +71,78 @@
       : "선택 지점의 표시 가능한 일별 관측값이 없습니다.";
   }
 
+  const shiftDay = (iso, offset) => new Date(Date.parse(iso) + offset * 86400000).toISOString().slice(0,10);
+  const dayLabel = iso => Number(iso.slice(5,7)) + "/" + Number(iso.slice(8));
+  const rainText = amount => amount === null ? "—" : amount > 0 && amount < .1 ? "<0.1" : amount.toFixed(1);
+
+  function rainReminder(end, read, now = Date.now()) {
+    if (!dateParts(end)) return null;
+    function entry(day) {
+      const date = shiftDay(end, -day);
+      const n = read(date);
+      const amount = Number.isFinite(n) && n >= 0 ? n : null;
+      return {date, amount, icon: amount === null ? "—" : amount > 0 ? "☔" : "☀️"};
+    }
+    const week = Array.from({length:7}, (_,i) => entry(6-i));
+    const last = week.at(-1);
+    const yesterday = new Date(now + 9*3600000 - 86400000).toISOString().slice(0,10);
+    const when = yesterday === end ? "어제" : dayLabel(end);
+    if (last.amount === null) return {week, text:when+" 강수량은 아직 확인할 수 없어요."};
+    const wet = last.amount > 0;
+    let days = 0, sum = 0, before = last;
+    // Keep looking past the seven icons, stopping at the first unobserved day.
+    while (before.amount !== null && (before.amount > 0) === wet) {
+      days++;
+      sum += before.amount;
+      before = days < 7 ? week[6-days] : entry(days);
+    }
+    const atLeast = before.amount === null ? "최소 " : "";
+    let text;
+    if (wet) {
+      text = days === 1 ? when+" 비가 "+rainText(last.amount)+"mm 내렸어요."
+        : atLeast+days+"일 연속 비가 왔어요. 합계 "+rainText(sum)+"mm";
+    } else if (before.amount !== null) {
+      text = days === 1 ? "마지막 비는 "+dayLabel(before.date)+", "+rainText(before.amount)+"mm 내렸어요."
+        : days+"일째 비가 안 왔어요. 마지막 비 "+dayLabel(before.date)+" · "+rainText(before.amount)+"mm";
+    } else {
+      text = days === 1 ? when+"는 비가 안 왔어요." : "최근 "+days+"일간 비가 안 왔어요.";
+    }
+    return {week,text};
+  }
+
+  function renderRain(site, end) {
+    const card = document.getElementById("farm-rain");
+    if (!card) return;
+    card.hidden = true;
+    const pages = window.YeongamPages;
+    if (!pages?.lookupDay || !site?.id) return;
+    const report = rainReminder(end, iso => pages.lookupDay([site.id], iso)?.stations[0]?.summary?.rainTotal);
+    if (!report) return;
+    const {week,text} = report;
+    const search = new URLSearchParams({rain:"period", stations:site.id, from:week[0].date, to:end});
+    card.href = "./details.html?" + search + "#monthly-rain";
+    document.getElementById("farm-rain-site").textContent = site.name+" · "+dayLabel(end)+" 기준";
+    document.getElementById("farm-rain-summary").textContent = text;
+    const strip = document.getElementById("farm-rain-week");
+    strip.replaceChildren(...week.map(({date,amount,icon}) => {
+      const item = document.createElement("span");
+      item.className = "farm-rain-day";
+      const info = amount === null ? "자료 없음" : amount > 0 ? "비 "+rainText(amount)+"mm" : "무강수";
+      item.title = date+" "+info;
+      const label = document.createElement("span");
+      label.textContent = dayLabel(date);
+      const mark = document.createElement("span");
+      mark.textContent = icon;
+      mark.setAttribute("aria-hidden","true");
+      const description = document.createElement("span");
+      description.className = "visually-hidden";
+      description.textContent = info;
+      item.append(label, mark, description);
+      return item;
+    }));
+    card.hidden = false;
+  }
+
   const guidesByCrop = new Map([
     ["fig", {name: "무화과", guideFor}],
     ["rice", {name: "벼"}],
@@ -137,6 +209,7 @@
     const root = document.getElementById("fig-guide");
     if (!root) return;
     previousInput = [site, referenceDate];
+    renderRain(site, referenceDate);
     const picker = document.getElementById("farm-helper-crop");
     if (picker && picker !== boundPicker) {
       const trigger = document.getElementById("farm-helper-crop-trigger");
@@ -192,5 +265,5 @@
     window.renderFigGuide = render;
     window.YeongamFarmHelper = {setCrop};
   }
-  if (typeof module !== "undefined") module.exports = {guideFor, observedText};
+  if (typeof module !== "undefined") module.exports = {guideFor, observedText, rainReminder};
 })();

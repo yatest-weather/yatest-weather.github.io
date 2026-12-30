@@ -1281,7 +1281,7 @@ function renderSelected() {
     elements["selected-coverage"].textContent = "";
     if (address) address.hidden = true;
     if (quality) quality.hidden = true;
-    window.renderFigGuide?.({name: "덕진면"}, deokjin.date);
+    window.renderFigGuide?.({id: DEOKJIN_CALENDAR_ID, name: "덕진면"}, deokjin.date);
     return;
   }
   elements["selected-title"].textContent = site?.name ?? "선택 관측소 없음";
@@ -1641,6 +1641,7 @@ if (stationPicker) {
   elements["station-picker-apply"]?.addEventListener("click", () => {
     if (state.draftStationIds !== undefined) state.analysisStationIds = state.draftStationIds;
     state.draftStationIds = undefined;
+    if (publicPage === "main" && state.analysisStationIds?.size === 1) select([...state.analysisStationIds][0]);
     updateAnalysisSelection({clearCalendarOverride: true});
     stationPicker.open = false;
     const resultId = publicPage === "details" ? "monthly-rain" : "observation-calendar";

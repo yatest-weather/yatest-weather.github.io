@@ -8,19 +8,19 @@
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./station-picker.css">
-  <link rel="stylesheet" href="./monthly-rain.css?v=20261230010127995">
-  <link rel="stylesheet" href="./public-dashboard.css?v=20261230010127995">
-  <link rel="stylesheet" href="./fig-guide.css?v=20261230010127995">
-  <script src="./deokjin-original-data.js?v=20261230010127995" defer></script>
-  <script src="./map-data.js?v=20261230010127995" defer></script>
-  <script src="./ri-data.js?v=20261230010127995" defer></script>
-  <script src="./daily-strip.js?v=20261230010127995" defer></script>
-  <script src="./observation-archive.js?v=20261230010127995" defer></script>
-  <script src="./station-quality.js?v=20261230010127995" defer></script>
-  <script src="./published-data.js?v=20261230010127995" defer></script>
-  <script src="./monthly-rain.js?v=20261230010127995" defer></script>
-  <script src="./fig-guide.js?v=20261230010127995" defer></script>
-  <script src="./app.js?v=20261230010127995" defer></script>
+  <link rel="stylesheet" href="./monthly-rain.css?v=20261230015631744">
+  <link rel="stylesheet" href="./public-dashboard.css?v=20261230015631744">
+  <link rel="stylesheet" href="./fig-guide.css?v=20261230015631744">
+  <script src="./deokjin-original-data.js?v=20261230015631744" defer></script>
+  <script src="./map-data.js?v=20261230015631744" defer></script>
+  <script src="./ri-data.js?v=20261230015631744" defer></script>
+  <script src="./daily-strip.js?v=20261230015631744" defer></script>
+  <script src="./observation-archive.js?v=20261230015631744" defer></script>
+  <script src="./station-quality.js?v=20261230015631744" defer></script>
+  <script src="./published-data.js?v=20261230015631744" defer></script>
+  <script src="./monthly-rain.js?v=20261230015631744" defer></script>
+  <script src="./fig-guide.js?v=20261230015631744" defer></script>
+  <script src="./app.js?v=20261230015631744" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">본문 바로가기</a>
@@ -211,6 +211,12 @@
     <button id="farm-helper-save-default" type="button">기본 작물로 저장</button>
   </div>
   <p id="farm-helper-preference" class="visually-hidden" role="status"></p>
+  <a id="farm-rain" class="farm-rain" href="./details.html#monthly-rain" hidden>
+    <span class="farm-rain-title"><strong>우리 동네 비 소식</strong><span id="farm-rain-site"></span><span class="farm-rain-more">그래프 ›</span></span>
+    <strong id="farm-rain-summary" aria-live="polite"></strong>
+    <span id="farm-rain-week"></span>
+    <span class="farm-rain-key">☔ 비　☀️ 무강수　— 자료 없음 · 관측 기록</span>
+  </a>
   <p id="farm-helper-pending" class="fig-guide-pending" hidden></p>
   <div id="fig-guide-cards" class="fig-guide-grid">
     <details class="fig-guide-card">
