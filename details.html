@@ -8,19 +8,23 @@
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./station-picker.css">
-  <link rel="stylesheet" href="./monthly-rain.css?v=20261229010216329">
-  <link rel="stylesheet" href="./public-dashboard.css?v=20261229010216329">
-  <link rel="stylesheet" href="./fig-guide.css?v=20261229010216329">
-  <script src="./deokjin-original-data.js?v=20261229010216329" defer></script>
-  <script src="./map-data.js?v=20261229010216329" defer></script>
-  <script src="./ri-data.js?v=20261229010216329" defer></script>
-  <script src="./daily-strip.js?v=20261229010216329" defer></script>
-  <script src="./observation-archive.js?v=20261229010216329" defer></script>
-  <script src="./station-quality.js?v=20261229010216329" defer></script>
-  <script src="./published-data.js?v=20261229010216329" defer></script>
-  <script src="./monthly-rain.js?v=20261229010216329" defer></script>
-  <script src="./fig-guide.js?v=20261229010216329" defer></script>
-  <script src="./app.js?v=20261229010216329" defer></script>
+  <link rel="stylesheet" href="./monthly-rain.css?v=20261229090214953">
+  <link rel="stylesheet" href="./public-dashboard.css?v=20261229090214953">
+  <link rel="stylesheet" href="./fig-guide.css?v=20261229090214953">
+  <script src="./deokjin-original-data.js?v=20261229090214953" defer></script>
+  <script src="./map-data.js?v=20261229090214953" defer></script>
+  <script src="./ri-data.js?v=20261229090214953" defer></script>
+  <script src="./daily-strip.js?v=20261229090214953" defer></script>
+  <script src="./observation-archive.js?v=20261229090214953" defer></script>
+  <script src="./station-quality.js?v=20261229090214953" defer></script>
+  <script src="./published-data.js?v=20261229090214953" defer></script>
+  <script src="./monthly-rain.js?v=20261229090214953" defer></script>
+  <script src="./fig-guide.js?v=20261229090214953" defer></script>
+  <script src="./detail-table.js?v=20261229090214953" defer></script>
+  <script src="./detail-comparison.js?v=20261229090214953" defer></script>
+  <script src="./app.js?v=20261229090214953" defer></script>
+  <link rel="stylesheet" href="./detail-table.css?v=20261229090214953">
+  <link rel="stylesheet" href="./detail-comparison.css?v=20261229090214953">
 </head>
 <body>
   <a class="skip-link" href="#main">본문 바로가기</a>
@@ -116,7 +120,8 @@
         </div>
       </section>
 
-      <section id="weekly" class="section" aria-labelledby="weekly-title">
+      <section id="weekly" data-hourly-url="./hourly-observations.json?v=20261229090214953" class="section" aria-labelledby="weekly-title">
+        <div id="detail-comparison" hidden></div>
         <div class="section-heading">
           <div>
             <h2 id="weekly-title">선택 관측소 최근 7일</h2>
@@ -150,6 +155,7 @@
       </section>
 
       <section id="daily" class="section" aria-labelledby="daily-title">
+        <div id="detail-daily" hidden></div>
         <div class="section-heading">
           <div>
             <h2 id="daily-title">관측지별 일별 집계</h2>

@@ -1562,6 +1562,12 @@ async function loadSnapshot(initial = false) {
     }
     syncAnalysisStations();
     renderPublicDayDetail();
+    if (publicPage === "details") {
+      window.YeongamComparison?.start({
+        ...window.YeongamPages, requested: requestedCalendarStations(),
+        initialId: publicQuery.get("station") || storedDefaultStation() || state.selectedId, date: publicQuery.get("date"),
+      });
+    }
     if (initialCalendarLink) {
       const month = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(publicQuery.get("month") ?? "");
       if (month) window.YeongamMonthlyRain?.showMonth?.(Number(month[1]), Number(month[2]));
