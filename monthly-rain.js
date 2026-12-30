@@ -220,7 +220,7 @@
 
   function headingText(ids) {
     if (!ids.length) return "지도에서 관측지를 선택하세요.";
-    if (originalLatest && isDeokjinOnly(ids)) return "덕진면 · 농촌진흥청";
+    if (originalLatest && isDeokjinOnly(ids)) return "덕진면";
     if (ids.join() === "11,12,13,14,15,16") return "전체 관찰포 6곳 평균";
     const names = ids.map(stationName).join(", ");
     return ids.length === 1 ? names : `선택 ${ids.length}개 지점 평균 · ${names}`;
@@ -596,7 +596,7 @@
     if (publicCalendar) legendRow.append(legend, dom("span", "mr-metric-key", "기온 ℃ · 강수 mm"));
     const note = dom("p", "mr-note", "해 아이콘은 강수량이 0 mm인 날의 표시이며, 실제 하늘 상태를 뜻하지 않습니다. 자료가 없으면 아이콘을 표시하지 않습니다.");
     if (state.calendar.original && !publicCalendar) {
-      const source = dom("p", "mr-calendar-coverage", "기온 ℃ · 강수 mm · 출처: 농촌진흥청");
+      const source = dom("p", "mr-calendar-coverage", "기온 ℃ · 강수 mm");
       calendarBody.replaceChildren(source, view(table, "요일별 덕진면 관측 달력"), legendRow, note);
       return;
     }

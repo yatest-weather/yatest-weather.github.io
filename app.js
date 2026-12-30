@@ -162,7 +162,7 @@ function publicDeokjinDay(date = null) {
 }
 
 function showingPublicDeokjin() {
-  return (state.chartSource === null || state.chartSource === "reference") && document.getElementById("selected-deokjin-default")
+  return (state.chartSource === null || state.chartSource === "reference") && document.getElementById("selected-title")
     ? publicDeokjinDay(publicReference()?.referenceDate) : null;
 }
 
@@ -230,9 +230,9 @@ function saveSelectedDefaultStation() {
   try {
     if (!window.localStorage) throw new Error("Preferences unavailable");
     window.localStorage.setItem(DEFAULT_STATION_KEY, site.id);
-    message.textContent = `${pickerStationLabel(site)}을(를) 기본 지역으로 저장했어요.`;
+    message.textContent = `${pickerStationLabel(site)} · 내 지역으로 저장했어요.`;
   } catch {
-    message.textContent = "이 브라우저에서는 기본 지역을 저장할 수 없습니다.";
+    message.textContent = "이 브라우저에서는 내 지역을 저장할 수 없습니다.";
   }
   message.hidden = false;
 }
@@ -1229,7 +1229,7 @@ function renderTable(emptyMessage = "현재 조건에 해당하는 관측소가 
     for (const metric of metrics) row.append(textElement("td", observedValue(matchedDay, metric.key)));
     const statusCell = document.createElement("td");
     const status = document.createElement("span");
-    if (isReference) status.textContent = matchedDay ? "농진청 제공" : "자료 없음";
+    if (isReference) status.textContent = matchedDay ? "관측 완료" : "자료 없음";
     else statusChip(status, site);
     statusCell.append(status);
     row.append(statusCell);
@@ -1247,32 +1247,21 @@ function renderSelected() {
   if (elements["selected-station-default-save"]) {
     elements["selected-station-default-save"].hidden = !(deokjin ? publicReference() : site);
   }
-  const returning = document.getElementById("selected-deokjin-default");
-  const detailsLink = document.getElementById("selected-weather-link");
+  const savedNote = elements["selected-station-default-status"];
+  if (savedNote) savedNote.hidden = true;
   const tempChange = document.getElementById("selected-temperature-change");
-  const origin = document.getElementById("selected-weather-mode");
   const address = document.getElementById("selected-public-address");
   const quality = document.getElementById("selected-quality-badge");
   const humidity = elements["selected-humidity"];
   const humidityUnit = humidity?.parentElement?.querySelector("small");
   const humidityLabel = humidity?.closest?.("div")?.querySelector("dt");
-  if (returning) returning.hidden = Boolean(deokjin) || !publicDeokjinDay();
-  if (detailsLink) {
-    const detailStation = deokjin && publicReference() ? state.reference.id : site?.id;
-    const weeklyHref = publicPage === "main"
-      ? `./details.html${detailStation ? `?station=${encodeURIComponent(detailStation)}` : ""}#weekly` : "#weekly";
-    const defaultCalendarOnly = deokjin && !publicReference();
-    detailsLink.setAttribute("href", defaultCalendarOnly ? "#observation-calendar" : weeklyHref);
-    detailsLink.textContent = defaultCalendarOnly ? "한 달 달력 보기" : "날씨 자세히";
-  }
   if (tempChange) tempChange.hidden = Boolean(deokjin);
-  if (origin) origin.textContent = deokjin ? "날씨 · 농진청 실측" : "날씨 · 실측";
   if (humidityUnit) humidityUnit.hidden = Boolean(deokjin && !deokjin.cells[3]);
   if (humidityLabel) humidityLabel.textContent = deokjin ? "습도" : "평균습도";
   if (deokjin) {
     const [temperature, , , relativeHumidity, , , rainfall, sunlight] = deokjin.cells;
     elements["selected-title"].textContent = "덕진면";
-    elements["selected-context"].textContent = `${fullDate(deokjin.date)} 기준 · 농촌진흥청 일별 관측`;
+    elements["selected-context"].textContent = `${fullDate(deokjin.date)} 기준`;
     elements["selected-status"].hidden = true;
     elements["selected-temp"].textContent = temperature ?? "";
     elements["selected-rain"].textContent = rainfall ?? "";
@@ -1392,7 +1381,7 @@ function renderChart() {
     : (reference ? "저장된 덕진면 관측자료가 없습니다."
       : emptyVillageMessage() ?? "관측지를 선택하면 일별 추이를 확인할 수 있습니다.");
   elements["chart-note"].textContent = reference
-    ? (publicReference() ? "농촌진흥청 일별 관측값입니다. 값을 보정하거나 이상치를 제외하지 않으며, 미제공 값은 채우지 않습니다."
+    ? (publicReference() ? "값을 보정하거나 이상치를 제외하지 않으며, 미제공 값은 채우지 않습니다."
       : hourly ? "저장된 실측값입니다. 누적량은 해당 시각까지의 당일 누적값이며, 자료가 없는 시간은 끊어 표시합니다."
       : "저장된 실측값입니다. 일부 일 평균습도는 시간별 관측 24건의 평균이며, 자료가 없는 날짜는 끊어 표시합니다.")
     : "자료가 없는 날짜는 그래프에서 끊어 표시합니다. 빈 원은 부분 수신 자료입니다.";
@@ -1668,12 +1657,6 @@ elements["chart-source"]?.addEventListener("change", event => {
   state.chartSource = event.target.value;
   renderObservationView();
   updateMapSelection();
-});
-document.getElementById("selected-deokjin-default")?.addEventListener("click", () => {
-  if (!publicDeokjinDay()) return;
-  state.chartSource = null;
-  updateSelection();
-  document.getElementById("selected-weather-link")?.focus();
 });
 elements["chart-resolution"]?.addEventListener("change", renderChart);
 elements["representative-details"]?.addEventListener("click", selectReference);

@@ -9,7 +9,11 @@ html[data-portal-mode="published"] .masthead nav { flex-wrap: wrap; gap: .2rem c
 .public-overview .map-layout { grid-template-columns: minmax(0, 1.8fr) minmax(18rem, 1fr); }
 .public-overview .side-stack { min-width: 0; }
 .site-day-heading { font-size: 1.12rem; color: var(--navy); }
-.public-weather-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.public-overview .detail-heading {flex-wrap:wrap;gap:.4rem}
+.public-overview .detail-heading h3 {margin:0}
+.site-day-actions {display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
+#selected-station-default-save {margin:0;font-size:.875rem;padding:.28rem .6rem;white-space:nowrap}
+#selected-station-default-status:not([hidden]) {margin:.4rem 0;color:var(--green)}
 .map-reception { position: relative; }
 .map-reception summary {
   list-style: none; display: inline-flex; gap: .3rem; align-items: center;

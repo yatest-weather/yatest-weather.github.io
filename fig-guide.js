@@ -120,23 +120,31 @@
     if (!report) return;
     const {week,text} = report;
     const search = new URLSearchParams({rain:"period", stations:site.id, from:week[0].date, to:end});
-    card.href = "./details.html?" + search + "#monthly-rain";
+    const graph = document.getElementById("farm-rain-graph");
+    graph.href = "./details.html?" + search + "#monthly-rain";
+    graph.setAttribute("aria-label",site.name+" 최근 7일 강수량 그래프");
     document.getElementById("farm-rain-site").textContent = site.name+" · "+dayLabel(end)+" 기준";
     document.getElementById("farm-rain-summary").textContent = text;
     const strip = document.getElementById("farm-rain-week");
     strip.replaceChildren(...week.map(({date,amount,icon}) => {
-      const item = document.createElement("span");
+      const item = document.createElement("button");
+      item.type = "button";
       item.className = "farm-rain-day";
       const info = amount === null ? "자료 없음" : amount > 0 ? "비 "+rainText(amount)+"mm" : "무강수";
-      item.title = date+" "+info;
+      item.setAttribute("aria-label",date+" "+(amount === null ? info : "강수량 "+rainText(amount)+"mm"));
       const label = document.createElement("span");
       label.textContent = dayLabel(date);
       const mark = document.createElement("span");
       mark.textContent = icon;
       mark.setAttribute("aria-hidden","true");
       const description = document.createElement("span");
-      description.className = "visually-hidden";
-      description.textContent = info;
+      description.className = "farm-rain-tip";
+      description.setAttribute("aria-hidden","true");
+      description.textContent = amount === null ? info : rainText(amount)+" mm";
+      item.addEventListener("click", () => item.focus({preventScroll:true}));
+      item.addEventListener("keydown", event => {
+        if (event.key === "Escape") item.blur();
+      });
       item.append(label, mark, description);
       return item;
     }));

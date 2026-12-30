@@ -153,7 +153,7 @@
       for (const mode of modes) mode.setAttribute("aria-pressed", String((mode.dataset.mode === "period") === summary));
       get("[data-note]").textContent = summary
         ? "일평균의 평균, 기간 중 최고·최저, 강수량·일사량 합계, 강수일수(하루 0.1 mm 이상)입니다. 하루라도 해당 항목이 없으면 —로 표시합니다."
-        : "그래프의 조회 기간을 일별로 표시합니다. 0은 실제 관측값이며, —는 미집계입니다. 덕진면은 농촌진흥청의 원문 표기를 따릅니다.";
+        : "그래프의 조회 기간을 일별로 표시합니다. 0은 실제 관측값이며, —는 미집계입니다.";
       rows = chosen.flatMap(site => {
         const records = dates.map(date => day(site.id, date));
         return summary ? [summarize(site.label, records)]
