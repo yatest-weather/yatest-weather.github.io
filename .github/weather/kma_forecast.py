@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import argparse
+import errno
 from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
 import re
+import socket
 import tempfile
 from urllib.parse import unquote, urlencode
+from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, build_opener
 
 
@@ -65,7 +68,7 @@ def latest_issue(now):
 def _get(opener, url):
     # Never follow redirects, send the query to a proxy, print a URL, or save a response.
     try:
-        with opener.open(url, timeout=12) as response:
+        with opener.open(url, timeout=35) as response:
             if response.status != 200:
                 raise ValueError
             raw = response.read(MAX_BYTES + 1)
@@ -77,6 +80,20 @@ def _get(opener, url):
         return data
     except ForecastError:
         raise
+    except HTTPError as exc:
+        raise ForecastError(f"기상청 HTTP {int(exc.code)} 응답입니다.") from None
+    except (URLError, OSError) as exc:
+        reason = getattr(exc, "reason", exc)
+        if isinstance(reason, TimeoutError) or getattr(reason, "errno", None) == errno.ETIMEDOUT:
+            raise ForecastError("기상청 서버 연결 또는 응답 시간 초과") from None
+        if isinstance(reason, socket.gaierror):
+            raise ForecastError("기상청 API 도메인 해석 실패") from None
+        raise ForecastError("기상청 서버와의 HTTPS 통신 중 연결이 끊겼습니다.") from None
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        # Only extract the numeric error code, never the gateway body or request URL.
+        match = re.search(rb"<returnReasonCode>\s*(\d{1,3})\s*</returnReasonCode>", raw)
+        code = match[1].decode() if match else "unknown"
+        raise ForecastError("기상청 JSON이 아닌 응답입니다. 게이트웨이 상태 코드: " + code) from None
     except Exception:
         raise ForecastError("기상청 API 요청 실패: 서비스 승인, 인증키와 응답 상태를 확인하세요.") from None
 
@@ -94,7 +111,8 @@ def _rows(key, issue, grid, fetch):
         if code == "03":
             raise NotReady("발표 자료가 아직 준비되지 않았습니다.")
         if code != "00":
-            raise ForecastError("기상청 응답이 정상 승인이 아닙니다. 활용신청, 인증키 또는 할당량을 확인하세요.")
+            safe_code = code if re.fullmatch("[0-9]{2,3}", code) else "unknown"
+            raise ForecastError("기상청 서비스 상태 코드: " + safe_code)
         body = response.get("body") or {}
         if not body or str(body.get("totalCount")) == "0":
             raise NotReady("발표 자료가 비어 있습니다.")
