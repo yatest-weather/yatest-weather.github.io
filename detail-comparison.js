@@ -156,7 +156,7 @@
     const updateTable = window.YeongamDetailTable.mount(daily);
     const $ = selector => root.querySelector(selector);
     root.innerHTML = '<div class="dc-title"><h2 id="dc-title">기상 비교 그래프</h2>' +
-      '<a href="#daily">일별 집계 보기 ↓</a></div>' +
+      '<div class="dc-links"><a href="#daily">일별 집계 ↓</a><a href="#monthly-rain">강수량 분석 ↓</a></div></div>' +
       '<div class="dc-panel"><div class="dc-period"><strong>조회 기간</strong>' +
       '<label><span class="visually-hidden">시작일</span><input type="date" id="dc-start" required></label> ~ ' +
       '<label><span class="visually-hidden">종료일</span><input type="date" id="dc-end" required></label>' +

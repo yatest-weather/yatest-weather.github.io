@@ -1549,7 +1549,8 @@ async function loadSnapshot(initial = false) {
           state.chartSource = initial === publicReference()?.id ? "reference" : "station";
         }
         if (state.analysisStationIds === null) {
-          if (publicPage === "main" && requested.length) state.analysisStationIds = new Set(requested);
+          if ((publicPage === "main" || publicPage === "details") && requested.length) state.analysisStationIds = new Set(requested);
+          else if (publicPage === "details" && catalog.has(explicit)) state.analysisStationIds = new Set([explicit]);
           else if (saved && !catalog.has(explicit)) state.analysisStationIds = new Set([saved]);
         }
       }
@@ -1566,6 +1567,14 @@ async function loadSnapshot(initial = false) {
       window.YeongamComparison?.start({
         ...window.YeongamPages, requested: requestedCalendarStations(),
         initialId: publicQuery.get("station") || storedDefaultStation() || state.selectedId, date: publicQuery.get("date"),
+      });
+      window.YeongamRainAnalysis?.start({
+        ...window.YeongamPages, query: publicQuery,
+        selectFields() {
+          state.analysisStationIds = allFieldStationIds();
+          state.draftStationIds = undefined;
+          updateAnalysisSelection({clearCalendarOverride: true});
+        },
       });
     }
     if (initialCalendarLink) {

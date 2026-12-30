@@ -139,8 +139,36 @@
   const chartTools = dom("div", "mr-toolbar");
   const yearSelect = dom("span", "select-wrap");
   yearSelect.append(yearField);
-  chartTools.append(control("조회 연도", yearSelect), control("전년과 비교", compare, "mr-compare"));
   const chartNames = dom("p", "mr-sources");
+  const stationColors = ["#15665a", "#2867aa", "#c45320", "#7754ac", "#b92d66", "#007b91", "#806218"];
+  function segmented(label, options, onChoice) {
+    const group = dom("div", "mr-choice");
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", label);
+    const buttons = options.map(([key, text], i) => {
+      const button = dom("button", "", text);
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(i === 0));
+      button.addEventListener("click", () => {
+        buttons.forEach(el => el.setAttribute("aria-pressed", String(el === button)));
+        onChoice(key);
+      });
+      group.append(button);
+      return button;
+    });
+    return group;
+  }
+  let byStation = false, samePeriod = true;
+  const grouping = segmented("여러 지점 표시 방식", [["average", "지점 평균"], ["stations", "지역별 나란히"]], key => {
+    byStation = key === "stations";
+    syncHeadings();
+    renderAnnual();
+  });
+  const comparison = segmented("전년 비교 기준", [["same", "동기간"], ["full", "월 전체"]], key => {
+    samePeriod = key === "same";
+    renderAnnual();
+  });
+  chartTools.append(control("조회 연도", yearSelect), grouping, control("전년과 비교", compare, "mr-compare"), comparison);
   const chartBody = dom("div", "mr-chart-body");
   chartRoot?.replaceChildren(chartTools, chartNames, chartBody);
 
@@ -203,8 +231,15 @@
   const representativeLatest = () => originalLatest || state.referenceLatest
     || (isDeokjinOnly(state.calendarIds) ? state.calendarLatest : "");
 
+  const subscribers = new Set();
+  function notifySelection(fn) {
+    fn({ids: [...state.ids], names: new Map(state.names), year: state.year, latest: state.latest});
+  }
+
   function syncHeadings() {
     yearField.value = state.year;
+    grouping.hidden = state.ids.length < 2;
+    comparison.hidden = !state.compare;
     calendarYear.value = state.calendarYear;
     monthText.textContent = `${state.calendarYear}년 ${state.month}월`;
     if (calendarHeading) calendarHeading.textContent = `${state.month}월 기상 관측 캘린더`;
@@ -230,7 +265,9 @@
         const selector = document.getElementById("station-picker");
         if (selector?.tagName === "DETAILS") selector.open = true;
       });
-      host.replaceChildren(dom("span", "", headingText(ids)), link);
+      const separate = host === chartNames && byStation && ids.length > 1;
+      if (host === chartNames) link.textContent = "관측지 추가·변경";
+      host.replaceChildren(dom("span", "", separate ? `선택한 관측지 ${ids.length}곳` : headingText(ids)), link);
       if (host === calendarNames && !publicCalendar && originalLatest && !isDeokjinOnly(ids)) {
         const useDeokjin = dom("button", "mr-month-step", "덕진면 보기");
         useDeokjin.type = "button";
@@ -241,6 +278,7 @@
     previous.disabled = state.calendarYear === MIN_YEAR && state.month === 1;
     advance.disabled = state.calendarYear === currentYear && state.month === currentMonth;
     compare.disabled = state.year === MIN_YEAR;
+    subscribers.forEach(notifySelection);
   }
 
   function message(body, value, retry) {
@@ -271,36 +309,71 @@
     return `./?month=${date}&stations=${state.ids.map(encodeURIComponent).join(",")}#observation-calendar`;
   }
 
-  function monthlyChart(current, before) {
-    const measurements = [...current.values(), ...before.values()].map(row => row.rainTotal).filter(finite);
+  // A group is either one site or the original multi-site daily average.
+  function plotGroups(current, prior) {
+    const groups = !byStation || state.ids.length < 2
+      ? [{name: state.ids.length > 1 ? "선택 평균" : stationName(state.ids[0]), current, before: prior, ids: state.ids}]
+      : state.ids.map((id, index) => ({
+        name: stationName(id), color: stationColors[index], ids: [id],
+        current: current.series?.find(row => row.stationId === id),
+        before: prior?.series?.find(row => row.stationId === id),
+      }));
+    return groups.map(group => {
+      const now = annualByMonth(group.current);
+      const before = annualByMonth(group.before);
+      const cutoff = state.annual.cutoff;
+      if (state.compare && samePeriod && cutoff) {
+        for (const [month, row] of before) {
+          if (month > cutoff.month) before.set(month, {month, status: "future", rainTotal: null});
+          else if (month === cutoff.month && cutoff.partial) before.set(month, cutoff.partial.get(group.ids.join()));
+        }
+      }
+      return {...group, now, before};
+    });
+  }
+
+  function monthlyChart(groups) {
+    const bars = groups.flatMap(group => [
+      {group, key:"current", rows:group.now, year:state.year},
+      ...(state.compare ? [{group, key:"prior", rows:group.before, year:state.year - 1}] : []),
+    ]);
+    const measurements = bars.flatMap(item => [...item.rows.values()]).map(row => row?.rainTotal).filter(finite);
     const max = Math.max(5, ...measurements);
     const power = 10 ** Math.floor(Math.log10(max / 4));
     const step = power * ([1, 2, 2.5, 5, 10].find(tick => tick * power * 4 >= max) || 10);
     const ceiling = 4 * step;
     const label = state.compare ? `${state.year}년과 전년의 월별 강수량 비교, 단위 mm` : `${state.year}년 월별 강수량, 단위 mm`;
-    const plot = svg("svg", {class: "mr-plot", viewBox: "0 0 864 245", role: "img", "aria-label": label});
-    const left = 63, right = 847, top = 20, baseline = 201, gap = (right - left) / 12;
+    const width = Math.max(864, 72 + 12 * (bars.length * 9 + 12));
+    const plot = svg("svg", {class: "mr-plot", viewBox: `0 0 ${width} 245`, role: "img", "aria-label": label,
+      style: `min-width:${Math.round(width * .8)}px`});
+    const left = 55, right = width - 17, top = 20, baseline = 201, gap = (right - left) / 12;
+    const slot = Math.min(24, (gap - 12) / bars.length);
+    const barWidth = Math.min(20, slot - 1.5);
     for (let tick = 0; tick <= 4; tick++) {
       const ordinate = baseline - tick * (baseline - top) / 4;
       plot.append(svg("line", {x1: left, y1: ordinate, x2: right, y2: ordinate, class: "mr-gridline"}));
       plot.append(svg("text", {x: left - 9, y: ordinate + 4, "text-anchor": "end", class: "mr-axis"}, Math.round(tick * step * 10) / 10));
     }
-    plot.append(svg("text", {x: 21, y: 13, class: "mr-axis"}, "mm"));
+    plot.append(svg("text", {x: 17, y: 13, class: "mr-axis"}, "mm"));
     for (let month = 1; month <= 12; month++) {
       const center = left + (month - 0.5) * gap;
       const group = svg("g", {class: "mr-plot-month"});
-      group.append(svg("title", {}, `${month}월 ${labelForMonth(current.get(month), true)}${state.compare ? ` · 전년 ${labelForMonth(before.get(month), true)}` : ""}`));
+      const values = bars.map(bar => `${bar.group.name} ${bar.year}년 ${labelForMonth(bar.rows.get(month), true)}`);
+      group.append(svg("title", {}, [`${month}월`, ...values].join("\n")));
       const rect = svg("rect", {x: center - gap / 2, y: top, width: gap, height: baseline + 30 - top, class: "mr-plot-hit"});
       group.append(rect);
-      const series = state.compare ? [[current.get(month), "current", -12], [before.get(month), "prior", 12]] : [[current.get(month), "current", 0]];
-      series.forEach(([row, name, shift]) => {
-        const x = center + shift;
+      bars.forEach(({group:station, key, rows}, i) => {
+        const row = rows.get(month);
+        const x = center + (i + .5 - bars.length / 2) * slot;
         if (finite(row?.rainTotal)) {
-          const barHeight = Math.max(2, (baseline - top) * row.rainTotal / ceiling);
-          group.append(svg("rect", {x: x - 10, y: baseline - barHeight, width: 20, height: barHeight, rx: 2,
-            class: `mr-bar-${name}${row.status === "inProgress" ? " mr-bar-in-progress" : ""}`}));
+          const height = Math.max(2, (baseline - top) * row.rainTotal / ceiling);
+          const color = station.color || stationColors[0];
+          group.append(svg("rect", {x: x - barWidth / 2, y: baseline - height, width: barWidth, height, rx: 1.4,
+            style: `fill:${color};fill-opacity:${key === "prior" ? .21 : 1};stroke:${color}`,
+            class: `mr-bar-${key}${row.status === "inProgress" ? " mr-bar-in-progress" : ""}`}));
         } else if (row?.status !== "future") {
-          group.append(svg("text", {x, y: baseline - 4, "text-anchor": "middle", class: "mr-missing-mark"}, "×"));
+          group.append(svg("text", {x, y: baseline - 4, "text-anchor": "middle", class: "mr-missing-mark",
+            style: `font-size:${Math.min(14,slot)}px`}, "×"));
         }
       });
       group.append(svg("text", {x: center, y: baseline + 24, "text-anchor": "middle", class: "mr-axis"}, `${month}월`));
@@ -357,36 +430,61 @@
 
   function renderAnnual() {
     if (!state.annual) return;
-    const {current: result, previous: prior} = state.annual;
-    const current = annualByMonth(result);
-    const before = annualByMonth(prior);
+    const {current: result, previous: prior, cutoff} = state.annual;
+    const groups = plotGroups(result, prior);
+    const mean = groups.length === 1 ? groups[0] : null;
     const legend = dom("div", "mr-plot-legend");
+    if (!mean) {
+      for (const group of groups) {
+        const key = dom("span", "mr-key-site", group.name);
+        key.setAttribute("style", "--mr-site:" + group.color);
+        legend.append(key);
+      }
+    }
     legend.append(dom("span", "mr-key-current", `${state.year}년`));
     if (state.compare) legend.append(dom("span", "mr-key-prior", `${state.year - 1}년`));
     legend.append(dom("span", "mr-key-status", "× 자료 부족·없음"));
-    const details = dom("details", "mr-table-details");
-    details.append(dom("summary", "", "월별 수치와 자료 상태 보기"), monthlyTable(current, before));
-    const note = dom("p", "mr-note", "점선 막대는 진행 중인 달의 어제까지 누적값입니다. 전년 같은 달의 전체 합계와 기간이 다를 수 있습니다. 선택한 지점과 날짜가 모두 유효할 때만 합계를 표시합니다.");
-    chartBody.replaceChildren(legend, monthlyChart(current, before), note, details);
-    if (state.ids.length > 1 && Array.isArray(result.series) && result.series.length) {
+    const timing = cutoff && state.compare ? (!cutoff.month
+      ? `${state.year}년은 아직 공개된 날짜가 없습니다.`
+      : samePeriod
+        ? `두 해 모두 ${cutoff.month}월 ${cutoff.days}일까지 비교합니다.`
+        : `${state.year}년은 ${cutoff.month}월 ${cutoff.days}일까지, ${state.year - 1}년은 월 전체를 표시합니다.`) : "";
+    const note = dom("p", "mr-note", [timing, "점선 막대는 월 중간까지의 누적값입니다. 해당 날짜에 빠진 강수량이 있으면 합계를 표시하지 않습니다."].filter(Boolean).join(" "));
+    const hint = groups.length > 1 ? [dom("p", "mr-drag-tip", "그래프를 좌우로 밀면 다른 달을 볼 수 있습니다.")] : [];
+    chartBody.replaceChildren(legend, ...hint, monthlyChart(groups), note);
+    if (mean) {
+      const details = dom("details", "mr-table-details");
+      details.append(dom("summary", "", "월별 수치와 자료 상태 보기"), monthlyTable(mean.now, mean.before));
+      chartBody.append(details);
+    }
+    if (state.ids.length > 1 && result.series?.length) {
       const stations = dom("details", "mr-table-details");
-      stations.append(dom("summary", "", `${state.year}년 관측지별 수치 보기`));
+      stations.append(dom("summary", "", "관측지별 월별 수치 보기"));
       const table = dom("table", "mr-station-table");
       const head = dom("thead");
       const headers = dom("tr");
-      ["월", ...result.series.map(series => stationName(series.stationId))].forEach(label => {
-        const column = dom("th", "", label);
+      const sources = mean
+        ? result.series.map(series => ({name: stationName(series.stationId), now: annualByMonth(series)}))
+        : groups;
+      const columns = sources.flatMap(group => [
+        [group.name, group.now, state.year], ...(!mean && state.compare ? [[group.name, group.before, state.year-1]] : []),
+      ]);
+      const corner = dom("th", "", "월");
+      corner.scope = "col";
+      headers.append(corner);
+      columns.forEach(([name, , year]) => {
+        const column = dom("th", "", name);
         column.scope = "col";
+        column.append(dom("span", "mr-table-year", `${year}년`));
         headers.append(column);
       });
       head.append(headers);
       const rows = dom("tbody");
-      const sources = result.series.map(annualByMonth);
       for (let month = 1; month <= 12; month++) {
         const row = dom("tr");
         const heading = dom("th", "", `${month}월`);
         heading.scope = "row";
-        row.append(heading, ...sources.map(summaries => dom("td", "", labelForMonth(summaries.get(month), true))));
+        row.append(heading, ...columns.map(([, summaries]) => dom("td", "", labelForMonth(summaries.get(month), true))));
         rows.append(row);
       }
       table.append(head, rows);
@@ -545,6 +643,31 @@
     })};
   }
 
+  // Never prorate the preceding year's monthly total. Read the actual days
+  // from the published adapter, respecting independent gaps at each station.
+  async function comparisonCutoff(current, signal) {
+    const last = [...current.months].reverse().find(row => row.status !== "future" && row.expectedDays);
+    if (!last) return {month: 0, days: 0};
+    const month = last.month;
+    const days = last.expectedDays;
+    if (days === monthLength(state.year, month)) return {month, days};
+    const year = state.year - 1;
+    const partial = new Map();
+    const groups = [state.ids, ...(state.ids.length > 1 ? state.ids.map(id => [id]) : [])];
+    await Promise.all(groups.map(async ids => {
+      const result = await requestYear(ids, year, month, signal);
+      const rows = new Map(result.days.map(row => [row.date, row.rainTotal]));
+      const count = Math.min(days, monthLength(year, month));
+      const asOf = d => `${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      const amounts = Array.from({length:count}, (_, i) => rows.get(asOf(i + 1))).filter(finite);
+      const covered = amounts.length === count;
+      partial.set(ids.join(), {month, asOf:asOf(count), expectedDays:count, observedDays:amounts.length,
+        status: covered ? "inProgress" : amounts.length ? "partial" : "missing",
+        rainTotal: covered ? Number(amounts.reduce((sum, n) => sum + n, 0).toFixed(4)) : null});
+    }));
+    return {month, days, partial};
+  }
+
   async function loadAnnual() {
     if (!chartRoot) return;
     state.annualJob?.abort();
@@ -558,7 +681,9 @@
       const [current, prior] = await Promise.all([requestYear(state.ids, state.year, null, job.signal),
         state.compare ? requestYear(state.ids, state.year - 1, null, job.signal) : null]);
       if (job.signal.aborted) return;
-      state.annual = {current, previous: prior};
+      const cutoff = prior ? await comparisonCutoff(current, job.signal) : null;
+      if (job.signal.aborted) return;
+      state.annual = {current, previous: prior, cutoff};
       renderAnnual();
     } catch (error) {
       if (!job.signal.aborted) message(chartBody, error === missingEndpoint ? restartHint : "월별 강수량을 읽지 못했습니다.", loadAnnual);
@@ -644,7 +769,11 @@
     const year = Number(calendarYear.value);
     showMonth(year, year === currentYear ? Math.min(currentMonth, state.month) : state.month);
   });
-  compare.addEventListener("change", () => { state.compare = compare.checked; loadAnnual(); });
+  compare.addEventListener("change", () => {
+    state.compare = compare.checked;
+    comparison.hidden = !state.compare;
+    loadAnnual();
+  });
 
   if (window.IntersectionObserver) {
     const observer = new window.IntersectionObserver(entries => {
@@ -687,6 +816,11 @@
   }
 
   window.YeongamMonthlyRain = Object.freeze({
+    subscribe(fn) {
+      subscribers.add(fn);
+      notifySelection(fn);
+      return () => subscribers.delete(fn);
+    },
     setCatalog: setStationNames,
     setStationNames,
     showMonth(year, month, ids) {

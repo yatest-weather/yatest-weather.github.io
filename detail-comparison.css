@@ -6,6 +6,7 @@
 .dc-title, .dc-plot-head {justify-content:space-between;gap:.75rem}
 .dc-title a {font-size:.91rem;font-weight:700;text-decoration:none}
 .dc-title a:hover {text-decoration:underline}
+.dc-title .dc-links {display:flex;flex-wrap:wrap;gap:.4rem 1.1rem}
 .dc-panel {margin-top:.85rem;background:white;border:1px solid var(--line);border-radius:.8rem;padding:1.1rem 1.25rem}
 #detail-comparison :is(input,select,button) {
   font:inherit;font-size:.9375rem;color:var(--navy);background:white;min-width:0;
