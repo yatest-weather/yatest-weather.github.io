@@ -1,0 +1,60 @@
+name: Yeongam hourly weather forecast
+on:
+  workflow_dispatch:
+  schedule:
+    # KST 02/05/08/11/14/17/20/23 + 15 minutes. UTC has the same 3-hour cycle.
+    - cron: "15 2,5,8,11,14,17,20,23 * * *"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/kma-forecast.yml"
+      - ".github/weather/**"
+permissions:
+  contents: write
+concurrency:
+  group: yeongam-public-forecast
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/weather
+      - name: Fetch public hourly summaries for Yeongam
+        env:
+          KMA_SERVICE_KEY: ${{ secrets.KMA_SERVICE_KEY }}
+        run: |
+          set -euo pipefail
+          cd .github/weather
+          python3 -I kma_forecast.py --grids forecast-grids.json --output "$RUNNER_TEMP/forecast.json"
+      - name: Publish only the normalized forecast, independently of Pages observations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          git init -q -b forecast publish
+          cd publish
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          gh auth setup-git
+          if git ls-remote --exit-code --heads origin refs/heads/forecast >/dev/null; then
+            git fetch -q --depth=1 origin refs/heads/forecast
+            git switch -C forecast FETCH_HEAD
+            if [ "$(git ls-files)" != "forecast.json" ]; then
+              echo "Unexpected forecast branch files"; exit 1
+            fi
+            python3 -I -c 'import json,sys; old,new=(json.load(open(f))["issuedAt"] for f in ("forecast.json","../forecast.json"));sys.exit(1 if new < old else 0)'
+            if cmp -s forecast.json ../forecast.json; then echo "Same forecast"; exit 0; fi
+          else
+            status=$?
+            if [ "$status" -ne 2 ]; then exit "$status"; fi
+          fi
+          cp ../forecast.json .
+          git add -- forecast.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Update KMA hourly forecast"
+          git push origin HEAD:refs/heads/forecast
