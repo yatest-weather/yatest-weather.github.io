@@ -34,6 +34,9 @@ jobs:
         run: |
           set -euo pipefail
           cd .github/weather
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            python -I -X utf8 kma_forecast.py --grids forecast-grids.json --output "$RUNNER_TEMP/forecast.json" --check-service
+          fi
           python -I -X utf8 kma_forecast.py --grids forecast-grids.json --output "$RUNNER_TEMP/forecast.json"
       - name: Publish only the normalized forecast, independently of Pages observations
         env:

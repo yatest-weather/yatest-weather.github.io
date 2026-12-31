@@ -7,11 +7,13 @@ import errno
 from http.client import HTTPSConnection
 from datetime import datetime, timedelta, timezone
 import json
+from itertools import islice
 import os
 from pathlib import Path
 import re
 import socket
 import tempfile
+from xml.etree import ElementTree
 from urllib.parse import unquote, urlencode, urlsplit
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, build_opener
@@ -102,6 +104,17 @@ def _get(opener, url):
             raw = response.read(MAX_BYTES + 1)
             if len(raw) > MAX_BYTES:
                 raise ValueError
+        if raw.lstrip().startswith(b"<") and b"dataType=XML" in url.encode():
+            if b"<!DOCTYPE" in raw or b"<!ENTITY" in raw:
+                raise ValueError
+            root = ElementTree.fromstring(raw)
+            if root.tag != "response":
+                raise ValueError
+            return {"response":{"header":{"resultCode":root.findtext("header/resultCode")},
+                                "body":{"totalCount":root.findtext("body/totalCount"),
+                                        "pageNo":root.findtext("body/pageNo"),
+                                        "items":{"item":[{field.tag:field.text for field in item}
+                                                         for item in root.findall("body/items/item")]}}}}
         data = json.loads(raw.decode("utf-8-sig"))
         if not isinstance(data, dict):
             raise ValueError
@@ -129,13 +142,13 @@ def _get(opener, url):
         raise ForecastError("기상청 API 요청 실패: 서비스 승인, 인증키와 응답 상태를 확인하세요.") from None
 
 
-def _rows(key, issue, grid, fetch):
-    params = dict(serviceKey=key, numOfRows=PAGE_SIZE, dataType="JSON",
+def _rows(key, issue, grid, fetch, *, size=PAGE_SIZE, fmt="JSON"):
+    params = dict(serviceKey=key, pageNo=1, numOfRows=size, dataType=fmt,
                   base_date=issue.strftime("%Y%m%d"), base_time=issue.strftime("%H00"),
                   nx=grid[0], ny=grid[1])
     total = None
     received = 0
-    for page in range(1, 9):
+    for page in range(1, (5000 + size - 1) // size + 1):
         result = fetch(URL + "?" + urlencode({**params, "pageNo":page}))
         response = result.get("response") or {}
         code = str(response.get("header", {}).get("resultCode", ""))
@@ -152,7 +165,7 @@ def _rows(key, issue, grid, fetch):
         if total is None:
             total = int(body["totalCount"])
         rows = (body.get("items") or {}).get("item")
-        if total != int(body["totalCount"]) or not isinstance(rows, list) or not rows or len(rows) > PAGE_SIZE:
+        if total != int(body["totalCount"]) or not isinstance(rows, list) or not rows or len(rows) > size:
             raise NotReady("예보 페이지가 누락되었습니다.")
         for row in rows:
             if (row["baseDate"] != params["base_date"] or row["baseTime"] != params["base_time"]
@@ -253,13 +266,31 @@ def write_forecast(path, archive):
             temp.unlink(missing_ok=True)
 
 
+def check_service(grids, key):
+    """Verify one portal-sized sample without publishing the response."""
+    validate_grids(grids)
+    issue = latest_issue(datetime.now(KST))
+    grid = grids["rda-526821A001"]
+    opener = build_opener(ProxyHandler({}), NoRedirect())
+    sample = _rows(read_key(key), issue, grid, lambda url: _get(opener,url), size=12, fmt="XML")
+    for row in islice(sample, 12):
+        if row.get("category") == "TMP" and _value("TMP", row.get("fcstValue")) is not None:
+            print("::notice title=KMA::KMA_CHECK_RESULT_00_VALID_TEMPERATURE")
+            return
+    raise ForecastError("덕진면 예보의 기온값을 확인할 수 없습니다.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--grids", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--check-service", action="store_true")
     args = parser.parse_args()
     try:
         grids = json.loads(args.grids.read_text(encoding="utf-8-sig"))
+        if args.check_service:
+            check_service(grids, os.environ.get("KMA_SERVICE_KEY", ""))
+            return 0
         data = collect(grids, os.environ.get("KMA_SERVICE_KEY", ""))
         write_forecast(args.output, data)
     except ForecastError as exc:
