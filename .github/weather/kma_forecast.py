@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import socket
 import tempfile
+import time
 from xml.etree import ElementTree
 from urllib.parse import unquote, urlencode, urlsplit
 from urllib.error import HTTPError, URLError
@@ -22,7 +23,7 @@ URL = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst"
 KST = timezone(timedelta(hours=9))
 HOUR = timedelta(hours=1)
 SITES = {f"Y{i:02}" for i in range(1, 7)} | {"rda-526821A001"}
-PAGE_SIZE = 240
+PAGE_SIZE = 96
 MAX_BYTES = 2_000_000
 COLUMNS = {
     "TMP": "temperature", "REH": "humidity", "WSD": "wind", "POP": "probability",
@@ -32,6 +33,10 @@ COLUMNS = {
 
 class ForecastError(Exception):
     """An error whose fixed message can safely appear in an Actions log."""
+
+
+class TransportFailure(ForecastError):
+    """Only transient transport failures qualify for a single page retry."""
 
 
 class NotReady(ForecastError):
@@ -128,10 +133,10 @@ def _get(opener, url):
         host_check = _transport_stage()
         failure = " · 연결 검사: " + host_check + (" / OS " + str(code) if type(code) is int else "")
         if isinstance(reason, TimeoutError) or getattr(reason, "errno", None) == errno.ETIMEDOUT:
-            raise ForecastError("기상청 서버 연결 또는 응답 시간 초과" + failure) from None
+            raise TransportFailure("기상청 서버 연결 또는 응답 시간 초과" + failure) from None
         if isinstance(reason, socket.gaierror):
             raise ForecastError("기상청 API 도메인 해석 실패" + failure) from None
-        raise ForecastError("기상청 서버와의 HTTPS 통신 중 연결이 끊겼습니다." + failure) from None
+        raise TransportFailure("기상청 서버와의 HTTPS 통신 중 연결이 끊겼습니다." + failure) from None
     except (json.JSONDecodeError, UnicodeDecodeError):
         # Only extract the numeric error code, never the gateway body or request URL.
         match = re.search(rb"<returnReasonCode>\s*(\d{1,3})\s*</returnReasonCode>", raw)
@@ -148,7 +153,15 @@ def _rows(key, issue, grid, fetch, *, size=PAGE_SIZE, fmt="XML"):
     total = None
     received = 0
     for page in range(1, (5000 + size - 1) // size + 1):
-        result = fetch(URL + "?" + urlencode({**params, "pageNo":page}))
+        url = URL + "?" + urlencode({**params, "pageNo":page})
+        try:
+            result = fetch(url)
+        except TransportFailure:
+            time.sleep(2)
+            try:
+                result = fetch(url)
+            except ForecastError as exc:
+                raise ForecastError(f"격자 {grid[0]},{grid[1]} · {page}쪽: {exc}") from None
         response = result.get("response") or {}
         code = str(response.get("header", {}).get("resultCode", ""))
         if code == "03":
