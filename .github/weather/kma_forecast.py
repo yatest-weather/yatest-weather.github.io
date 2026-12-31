@@ -124,12 +124,18 @@ def _rows(key, issue, grid, fetch, *, size=PAGE_SIZE, fmt="XML"):
                   nx=grid[0], ny=grid[1])
     total = None
     received = 0
-    for page in range(1, (5000 + size - 1) // size + 1):
-        url = URL + "?" + urlencode({**params, "pageNo":page})
+    for _ in range(1, 251):
+        if received and received % size:
+            raise NotReady("예보 중간 페이지가 잘렸습니다.")
         # Retry only the interrupted page. Never retry a rejected key or a quota error.
         for delay in (0, 3, 12):
             if delay:
                 time.sleep(delay)
+            # Resume at the same row offset, even when the response size changes.
+            if delay == 12 and size >= 48 and size % 2 == 0:
+                size //= 2
+            page = received // size + 1
+            url = URL + "?" + urlencode({**params, "pageNo":page, "numOfRows":size})
             try:
                 result = fetch(url)
                 break
@@ -228,7 +234,7 @@ def collect(grids, key, *, now=None, fetch=None):
         hours = [first + n * HOUR for n in range((until - first) // HOUR)]
         try:
             values = {}
-            for grid in dict.fromkeys(map(tuple, grids.values())):
+            for grid in sorted(set(map(tuple, grids.values())),key=lambda xy:(-list(grids.values()).count(list(xy)), xy)):
                 values[grid] = hourly_rows(_rows(key, issue, grid, fetch), hours)
             return {"source":"kma-vilage", "issuedAt":issue.isoformat(),
                     "byStation":{site:values[tuple(grids[site])] for site in sorted(grids)}}

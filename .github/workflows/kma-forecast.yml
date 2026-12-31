@@ -18,8 +18,8 @@ concurrency:
 jobs:
   publish:
     if: github.ref == 'refs/heads/main'
-    runs-on: windows-latest
-    timeout-minutes: 9
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
     defaults:
       run:
         shell: bash
