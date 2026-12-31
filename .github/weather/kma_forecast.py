@@ -7,7 +7,6 @@ import errno
 from http.client import HTTPSConnection
 from datetime import datetime, timedelta, timezone
 import json
-from itertools import islice
 import os
 from pathlib import Path
 import re
@@ -23,7 +22,7 @@ URL = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst"
 KST = timezone(timedelta(hours=9))
 HOUR = timedelta(hours=1)
 SITES = {f"Y{i:02}" for i in range(1, 7)} | {"rda-526821A001"}
-PAGE_SIZE = 1000
+PAGE_SIZE = 240
 MAX_BYTES = 2_000_000
 COLUMNS = {
     "TMP": "temperature", "REH": "humidity", "WSD": "wind", "POP": "probability",
@@ -142,7 +141,7 @@ def _get(opener, url):
         raise ForecastError("기상청 API 요청 실패: 서비스 승인, 인증키와 응답 상태를 확인하세요.") from None
 
 
-def _rows(key, issue, grid, fetch, *, size=PAGE_SIZE, fmt="JSON"):
+def _rows(key, issue, grid, fetch, *, size=PAGE_SIZE, fmt="XML"):
     params = dict(serviceKey=key, pageNo=1, numOfRows=size, dataType=fmt,
                   base_date=issue.strftime("%Y%m%d"), base_time=issue.strftime("%H00"),
                   nx=grid[0], ny=grid[1])
@@ -266,31 +265,13 @@ def write_forecast(path, archive):
             temp.unlink(missing_ok=True)
 
 
-def check_service(grids, key):
-    """Verify one portal-sized sample without publishing the response."""
-    validate_grids(grids)
-    issue = latest_issue(datetime.now(KST))
-    grid = grids["rda-526821A001"]
-    opener = build_opener(ProxyHandler({}), NoRedirect())
-    sample = _rows(read_key(key), issue, grid, lambda url: _get(opener,url), size=12, fmt="XML")
-    for row in islice(sample, 12):
-        if row.get("category") == "TMP" and _value("TMP", row.get("fcstValue")) is not None:
-            print("::notice title=KMA::KMA_CHECK_RESULT_00_VALID_TEMPERATURE")
-            return
-    raise ForecastError("덕진면 예보의 기온값을 확인할 수 없습니다.")
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--grids", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--check-service", action="store_true")
     args = parser.parse_args()
     try:
         grids = json.loads(args.grids.read_text(encoding="utf-8-sig"))
-        if args.check_service:
-            check_service(grids, os.environ.get("KMA_SERVICE_KEY", ""))
-            return 0
         data = collect(grids, os.environ.get("KMA_SERVICE_KEY", ""))
         write_forecast(args.output, data)
     except ForecastError as exc:
