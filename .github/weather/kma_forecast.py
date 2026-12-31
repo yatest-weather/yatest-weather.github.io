@@ -197,8 +197,14 @@ def _value(code, raw):
 def hourly_rows(records, hours):
     stamps = {t.strftime("%Y%m%d%H00"): t for t in hours}
     rows = {}
+    last = max(stamps, default="")
     for record in records:
         key = record["fcstDate"] + record["fcstTime"]
+        # The service also returns later days. Never request pages past our
+        # horizon when all seven fields of every requested hour have arrived.
+        if key > last and len(rows) == len(stamps) and all(
+                len(fields) == len(COLUMNS) for fields in rows.values()):
+            break
         name = COLUMNS.get(record["category"])
         if key not in stamps or not name:
             continue
@@ -234,7 +240,9 @@ def collect(grids, key, *, now=None, fetch=None):
         hours = [first + n * HOUR for n in range((until - first) // HOUR)]
         try:
             values = {}
-            for grid in sorted(set(map(tuple, grids.values())),key=lambda xy:(-list(grids.values()).count(list(xy)), xy)):
+            # One grid can cover multiple villages. Check shared cells first.
+            unique = list(map(tuple, grids.values()))
+            for grid in sorted(set(unique), key=lambda xy: (-unique.count(xy), xy)):
                 values[grid] = hourly_rows(_rows(key, issue, grid, fetch), hours)
             return {"source":"kma-vilage", "issuedAt":issue.isoformat(),
                     "byStation":{site:values[tuple(grids[site])] for site in sorted(grids)}}
