@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 import errno
-from http.client import HTTPSConnection
+from http.client import IncompleteRead
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -14,7 +14,7 @@ import socket
 import tempfile
 import time
 from xml.etree import ElementTree
-from urllib.parse import unquote, urlencode, urlsplit
+from urllib.parse import unquote, urlencode
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, build_opener
 
@@ -36,7 +36,7 @@ class ForecastError(Exception):
 
 
 class TransportFailure(ForecastError):
-    """Only transient transport failures qualify for a single page retry."""
+    """Only transient transport failures qualify for bounded per-page retries."""
 
 
 class NotReady(ForecastError):
@@ -72,33 +72,6 @@ def latest_issue(now):
     return ready.replace(minute=0, second=0, microsecond=0) - ((ready.hour - 2) % 3) * HOUR
 
 
-def _transport_stage():
-    """Test the exact same service without a service key or any station data.
-
-    Return fixed labels only: errors often echo the complete private request.
-    """
-    stage = "DNS"
-    endpoint = urlsplit(URL)
-    connection = None
-    try:
-        socket.getaddrinfo(endpoint.hostname, 443, type=socket.SOCK_STREAM)
-        stage = "TCP/TLS"
-        connection = HTTPSConnection(endpoint.hostname, timeout=12)
-        connection.connect()
-        stage = "HTTP"
-        connection.request("GET", endpoint.path)
-        reply = connection.getresponse()
-        return "NO_KEY_HTTP_" + str(int(reply.status))
-    except (OSError, URLError, ValueError) as exc:
-        code = getattr(exc, "winerror", None) or getattr(exc, "errno", None)
-        return stage + "_FAILED" + (("_" + str(code)) if type(code) is int else "")
-    except Exception:
-        return stage + "_FAILED"
-    finally:
-        if connection is not None:
-            connection.close()
-
-
 def _get(opener, url):
     # Never follow redirects, send the query to a proxy, print a URL, or save a response.
     try:
@@ -127,11 +100,10 @@ def _get(opener, url):
         raise
     except HTTPError as exc:
         raise ForecastError(f"기상청 HTTP {int(exc.code)} 응답입니다.") from None
-    except (URLError, OSError) as exc:
+    except (URLError, OSError, IncompleteRead) as exc:
         reason = getattr(exc, "reason", exc)
         code = getattr(reason, "winerror", None) or getattr(reason, "errno", None)
-        host_check = _transport_stage()
-        failure = " · 연결 검사: " + host_check + (" / OS " + str(code) if type(code) is int else "")
+        failure = " / OS " + str(code) if type(code) is int else ""
         if isinstance(reason, TimeoutError) or getattr(reason, "errno", None) == errno.ETIMEDOUT:
             raise TransportFailure("기상청 서버 연결 또는 응답 시간 초과" + failure) from None
         if isinstance(reason, socket.gaierror):
@@ -154,14 +126,16 @@ def _rows(key, issue, grid, fetch, *, size=PAGE_SIZE, fmt="XML"):
     received = 0
     for page in range(1, (5000 + size - 1) // size + 1):
         url = URL + "?" + urlencode({**params, "pageNo":page})
-        try:
-            result = fetch(url)
-        except TransportFailure:
-            time.sleep(2)
+        # Retry only the interrupted page. Never retry a rejected key or a quota error.
+        for delay in (0, 3, 12):
+            if delay:
+                time.sleep(delay)
             try:
                 result = fetch(url)
-            except ForecastError as exc:
-                raise ForecastError(f"격자 {grid[0]},{grid[1]} · {page}쪽: {exc}") from None
+                break
+            except TransportFailure as exc:
+                if delay == 12:
+                    raise ForecastError(f"격자 {grid[0]},{grid[1]} · {page}쪽: {exc}") from None
         response = result.get("response") or {}
         code = str(response.get("header", {}).get("resultCode", ""))
         if code == "03":
