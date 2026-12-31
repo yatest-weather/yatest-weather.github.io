@@ -34,7 +34,7 @@ jobs:
         run: |
           set -euo pipefail
           cd .github/weather
-          python -I kma_forecast.py --grids forecast-grids.json --output "$RUNNER_TEMP/forecast.json"
+          python -I -X utf8 kma_forecast.py --grids forecast-grids.json --output "$RUNNER_TEMP/forecast.json"
       - name: Publish only the normalized forecast, independently of Pages observations
         env:
           GH_TOKEN: ${{ github.token }}

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import errno
+from http.client import HTTPSConnection
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -11,7 +12,7 @@ from pathlib import Path
 import re
 import socket
 import tempfile
-from urllib.parse import unquote, urlencode
+from urllib.parse import unquote, urlencode, urlsplit
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, build_opener
 
@@ -65,6 +66,33 @@ def latest_issue(now):
     return ready.replace(minute=0, second=0, microsecond=0) - ((ready.hour - 2) % 3) * HOUR
 
 
+def _transport_stage():
+    """Test the exact same service without a service key or any station data.
+
+    Return fixed labels only: errors often echo the complete private request.
+    """
+    stage = "DNS"
+    endpoint = urlsplit(URL)
+    connection = None
+    try:
+        socket.getaddrinfo(endpoint.hostname, 443, type=socket.SOCK_STREAM)
+        stage = "TCP/TLS"
+        connection = HTTPSConnection(endpoint.hostname, timeout=12)
+        connection.connect()
+        stage = "HTTP"
+        connection.request("GET", endpoint.path)
+        reply = connection.getresponse()
+        return "NO_KEY_HTTP_" + str(int(reply.status))
+    except (OSError, URLError, ValueError) as exc:
+        code = getattr(exc, "winerror", None) or getattr(exc, "errno", None)
+        return stage + "_FAILED" + (("_" + str(code)) if type(code) is int else "")
+    except Exception:
+        return stage + "_FAILED"
+    finally:
+        if connection is not None:
+            connection.close()
+
+
 def _get(opener, url):
     # Never follow redirects, send the query to a proxy, print a URL, or save a response.
     try:
@@ -84,11 +112,14 @@ def _get(opener, url):
         raise ForecastError(f"기상청 HTTP {int(exc.code)} 응답입니다.") from None
     except (URLError, OSError) as exc:
         reason = getattr(exc, "reason", exc)
+        code = getattr(reason, "winerror", None) or getattr(reason, "errno", None)
+        host_check = _transport_stage()
+        failure = " · 연결 검사: " + host_check + (" / OS " + str(code) if type(code) is int else "")
         if isinstance(reason, TimeoutError) or getattr(reason, "errno", None) == errno.ETIMEDOUT:
-            raise ForecastError("기상청 서버 연결 또는 응답 시간 초과") from None
+            raise ForecastError("기상청 서버 연결 또는 응답 시간 초과" + failure) from None
         if isinstance(reason, socket.gaierror):
-            raise ForecastError("기상청 API 도메인 해석 실패") from None
-        raise ForecastError("기상청 서버와의 HTTPS 통신 중 연결이 끊겼습니다.") from None
+            raise ForecastError("기상청 API 도메인 해석 실패" + failure) from None
+        raise ForecastError("기상청 서버와의 HTTPS 통신 중 연결이 끊겼습니다." + failure) from None
     except (json.JSONDecodeError, UnicodeDecodeError):
         # Only extract the numeric error code, never the gateway body or request URL.
         match = re.search(rb"<returnReasonCode>\s*(\d{1,3})\s*</returnReasonCode>", raw)
@@ -232,7 +263,11 @@ def main():
         data = collect(grids, os.environ.get("KMA_SERVICE_KEY", ""))
         write_forecast(args.output, data)
     except ForecastError as exc:
-        print("예보 갱신 중단:", exc)
+        note = str(exc)
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            print("::error title=Forecast update::" + note.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+        else:
+            print("예보 갱신 중단:", note)
         return 1
     except Exception:
         print("예보 응답 형식이나 입출력 파일을 확인하세요. 직전 예보를 유지합니다.")
