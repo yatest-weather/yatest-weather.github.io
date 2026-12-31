@@ -1,0 +1,59 @@
+/* Keep the station name, save action and underlying observation values intact. */
+.detail-card.showing-forecast > :is(#selected-context, #selected-public-address, #selected-quality-badge,
+  .temperature-hero, .selected-weather, #selected-coverage),
+.detail-card.showing-forecast #selected-status { display:none }
+#kma-forecast { min-width:0; max-width:100%; margin-top:.72rem; container-type:inline-size; }
+#kma-forecast .kma-periods {
+  background:#eaf1f4; display:grid; grid-template-columns:repeat(4, minmax(0, 1fr));
+  padding:.22rem; gap:.2rem; border-radius:.54rem;
+}
+#kma-forecast button {
+  border:0; font:inherit; font-weight:700; font-size:.95rem; border-radius:.37rem;
+  color:var(--navy); background:transparent; padding:0; min-width:0; min-height:2.75rem;
+}
+#kma-forecast button:hover:not(:disabled) { background:#d3e5eb }
+#kma-forecast .kma-period[aria-pressed=true] { background:var(--green); color:white }
+#kma-forecast .kma-date {display:block;font-size:.76rem;font-weight:500;line-height:1.15}
+#kma-forecast .kma-head, #kma-forecast .kma-source {
+  display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;
+}
+#kma-forecast .kma-head {margin-top:.58rem;min-height:2rem;}
+#kma-forecast .kma-day {font-size:1rem;color:var(--navy);margin-right:auto}
+#kma-forecast .kma-arrow {
+  border:1px solid #a8bbc3; min-height:2rem; min-width:2rem; background:white;
+  font-size:1.4rem; line-height:1; padding-bottom:.14rem;
+}
+#kma-forecast .kma-arrow:disabled {opacity:.44;cursor:default}
+#kma-forecast .kma-info, #kma-forecast .kma-source {
+  font-size:.82rem;line-height:1.5;color:var(--muted);word-break:keep-all;
+}
+#kma-forecast .kma-info {margin:.3rem 0 .54rem}
+#kma-forecast .kma-info.kma-delay {color:#80460f;background:#fff5e5;padding:.65rem;border-radius:.38rem}
+#kma-forecast .kma-scroll {
+  max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain;
+  border:1px solid var(--line);border-radius:.45rem;scrollbar-color:#7499a8 #eaf2f6;
+}
+#kma-forecast .kma-table {
+  border-spacing:0;border-collapse:separate;table-layout:auto;min-width:100%;width:100%;
+  white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--navy);background:white;
+}
+#kma-forecast .kma-table :is(td, th) {
+  padding:.37rem .26rem; text-align:center;font-size:.9rem;border:0;
+  line-height:1.38;white-space:nowrap;min-width:4.3rem;
+}
+#kma-forecast .kma-table tr:not(:last-child) > * {border-bottom:1px solid #e4ebef}
+#kma-forecast .kma-table th {background:#eff5f7;font-weight:700}
+#kma-forecast .kma-table th[scope=row] {
+  text-align:left;padding-inline:.5rem;position:sticky;left:0;z-index:1;
+  font-size:.84rem;color:#314f60;box-shadow:inset -1px 0 #dce7eb;min-width:4.9rem;
+}
+#kma-forecast .kma-table small {color:var(--muted);font-size:.75rem;font-weight:500}
+#kma-forecast .kma-table .kma-temp {font-size:1.02rem;font-weight:800}
+#kma-forecast .kma-table .kma-wet {color:#005b9a;background:#edf7ff;font-weight:750}
+#kma-forecast .kma-source {margin-top:.55rem;justify-content:space-between;gap:.1rem .5rem}
+#kma-forecast .kma-source a {font-weight:650}
+@container (max-width:20rem) {
+  #kma-forecast .kma-table :is(td, th) {font-size:.83rem;padding-inline:.22rem;min-width:3.92rem}
+  #kma-forecast .kma-table th[scope=row] {font-size:.8rem;padding-inline:.32rem;min-width:4.6rem}
+  #kma-forecast .kma-source {font-size:.78rem}
+}

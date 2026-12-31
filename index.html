@@ -8,19 +8,22 @@
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./station-picker.css">
-  <link rel="stylesheet" href="./monthly-rain.css?v=20261230041346418">
-  <link rel="stylesheet" href="./public-dashboard.css?v=20261230041346418">
-  <link rel="stylesheet" href="./fig-guide.css?v=20261230041346418">
-  <script src="./deokjin-original-data.js?v=20261230041346418" defer></script>
-  <script src="./map-data.js?v=20261230041346418" defer></script>
-  <script src="./ri-data.js?v=20261230041346418" defer></script>
-  <script src="./daily-strip.js?v=20261230041346418" defer></script>
-  <script src="./observation-archive.js?v=20261230041346418" defer></script>
-  <script src="./station-quality.js?v=20261230041346418" defer></script>
-  <script src="./published-data.js?v=20261230041346418" defer></script>
-  <script src="./monthly-rain.js?v=20261230041346418" defer></script>
-  <script src="./fig-guide.js?v=20261230041346418" defer></script>
-  <script src="./app.js?v=20261230041346418" defer></script>
+  <link rel="stylesheet" href="./monthly-rain.css?v=20261230075400394">
+  <link rel="stylesheet" href="./public-dashboard.css?v=20261230075400394">
+  <link rel="stylesheet" href="./fig-guide.css?v=20261230075400394">
+  <script src="./deokjin-original-data.js?v=20261230075400394" defer></script>
+  <script src="./map-data.js?v=20261230075400394" defer></script>
+  <script src="./ri-data.js?v=20261230075400394" defer></script>
+  <script src="./daily-strip.js?v=20261230075400394" defer></script>
+  <script src="./observation-archive.js?v=20261230075400394" defer></script>
+  <script src="./station-quality.js?v=20261230075400394" defer></script>
+  <script src="./published-data.js?v=20261230075400394" defer></script>
+  <script src="./monthly-rain.js?v=20261230075400394" defer></script>
+  <script src="./fig-guide.js?v=20261230075400394" defer></script>
+  <script src="./forecast-card.js?v=20261230075400394" defer></script>
+  <script src="./forecast-data.js?v=20261230075400394" defer></script>
+  <script src="./app.js?v=20261230075400394" defer></script>
+  <link rel="stylesheet" href="./forecast-card.css?v=20261230075400394">
 </head>
 <body>
   <a class="skip-link" href="#main">본문 바로가기</a>
@@ -173,6 +176,7 @@
                 <div class="site-day-actions"><span id="selected-status" class="status-chip" hidden></span><button class="calendar-jump" id="selected-station-default-save" type="button">내 지역으로 저장</button></div>
               </div>
               <p id="selected-station-default-status" class="data-note" role="status" aria-live="polite" hidden></p>
+              <div id="kma-forecast" hidden></div>
               <p id="selected-context" class="selected-context"></p>
               <p id="selected-public-address" class="data-note" hidden></p>
               <p id="selected-quality-badge" class="quality-badge" hidden>자료 점검 후보 · 센서 고장 판정이 아닙니다.</p>

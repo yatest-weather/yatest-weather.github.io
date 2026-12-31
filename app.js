@@ -1244,6 +1244,7 @@ function renderSelected() {
   const emptyMessage = emptyVillageMessage();
   if (!elements["selected-title"]) return;
   const deokjin = showingPublicDeokjin();
+  window.SfmKma?.choose(deokjin ? DEOKJIN_CALENDAR_ID : site?.id ?? null);
   if (elements["selected-station-default-save"]) {
     elements["selected-station-default-save"].hidden = !(deokjin ? publicReference() : site);
   }
